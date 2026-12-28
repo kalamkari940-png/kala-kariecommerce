@@ -40,41 +40,35 @@ async function resolveServerOrderTotals(items: OrderLineItemInput[], couponCode?
 
   const { getWooCredentials } = await import("./env");
   const { wooServerFetch } = await import("./woocommerce");
-  const { seedProducts } = await import("@/constants/seedCatalog");
   const { url, ck, cs } = getWooCredentials();
 
-  let wooProductsById = new Map<number, number>();
-  if (url && ck && cs) {
-    try {
-      const ids = Array.from(new Set(items.map((i) => Number(i.product_id)).filter(Boolean)));
-      if (ids.length > 0) {
-        const fetched = await wooServerFetch<any[]>(`products?include=${ids.join(",")}&per_page=100`);
-        for (const p of fetched || []) {
-          const price = parseFloat(p.price || p.regular_price);
-          if (Number.isFinite(price) && price > 0) {
-            wooProductsById.set(Number(p.id), price);
-          }
-        }
+  if (!url || !ck || !cs) {
+    throw new Error("WooCommerce store credentials are not configured on the server.");
+  }
+
+  const ids = Array.from(new Set(items.map((i) => Number(i.product_id)).filter(Boolean)));
+  const wooProductsById = new Map<number, number>();
+  if (ids.length > 0) {
+    const fetched = await wooServerFetch<any[]>(`products?include=${ids.join(",")}&per_page=100`);
+    for (const p of fetched || []) {
+      const price = parseFloat(p.price || p.regular_price);
+      if (Number.isFinite(price) && price > 0) {
+        wooProductsById.set(Number(p.id), price);
       }
-    } catch (err) {
-      console.warn("Unable to resolve live WooCommerce prices, checking catalog fallback:", err);
     }
   }
 
   const pricedItems = items.map((item) => {
     const id = Number(item.product_id);
     const qty = Math.max(1, Math.floor(Number(item.quantity) || 1));
-    const wooPrice = wooProductsById.get(id);
-    const seedMatch = seedProducts.find((p) => Number(p.id) === id);
-    const unitPrice = wooPrice ?? (seedMatch ? Number(seedMatch.price) : undefined);
+    const unitPrice = wooProductsById.get(id);
 
     if (!unitPrice || unitPrice <= 0) {
-      throw new Error(`Unable to verify price for product ID ${id}.`);
+      throw new Error(`Unable to verify live WooCommerce price for product ID ${id}.`);
     }
     return {
       unitPrice,
-      quantity: qty,
-      freeShipping: Boolean(seedMatch?.freeShipping)
+      quantity: qty
     };
   });
 

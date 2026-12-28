@@ -5,6 +5,18 @@ import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/re
 import { StoreProvider } from "@/providers/StoreProvider";
 import { CheckoutPage } from "@/pages/CheckoutPage";
 
+const MOCK_WOO_PRODUCTS = [
+  {
+    id: 101,
+    name: "Aaradhya Zardozi Silk Anarkali",
+    slug: "aaradhya-zardozi-silk-anarkali",
+    price: "8450",
+    regular_price: "9950",
+    images: [{ id: 1, src: "/p1.jpg" }],
+    stock_status: "instock"
+  }
+];
+
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   createRazorpayOrderServerFn: vi.fn(),
@@ -88,7 +100,7 @@ describe("Payment QA Failure Matrix (CheckoutPage)", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
-    mocks.getWooProductsServerFn.mockResolvedValue([]);
+    mocks.getWooProductsServerFn.mockResolvedValue(MOCK_WOO_PRODUCTS);
   });
 
   it("QA-1: Empty cart blocks checkout and shows empty bag screen", () => {

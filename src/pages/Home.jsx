@@ -45,8 +45,8 @@ export function HomePage() {
         </div>
       </Reveal>
 
-      {/* Customer Favourites / Best Sellers Horizontal Image Slider */}
-      <BestSellersCarousel products={bestSellers.length ? bestSellers : products} />
+      {/* Customer Favourites / Best Sellers Image-Only Slider */}
+      <BestSellersCarousel />
 
 
 
@@ -79,25 +79,27 @@ export function HomePage() {
         </Reveal>
       </section>
 
-      {/* All Products Collection */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <Reveal>
-          <div className="mb-10 flex items-end justify-between">
-            <div>
-              <p className="text-xs uppercase tracking-widest text-amber-800 dark:text-amber-400 font-semibold">Fresh off the loom</p>
-              <h2 className="mt-2 text-3xl md:text-5xl font-serif">Our Collection</h2>
+      {/* All Products Collection (Live WooCommerce Catalog) */}
+      {products.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+          <Reveal>
+            <div className="mb-10 flex items-end justify-between">
+              <div>
+                <p className="text-xs uppercase tracking-widest text-amber-800 dark:text-amber-400 font-semibold">Fresh off the loom</p>
+                <h2 className="mt-2 text-3xl md:text-5xl font-serif">Our Collection</h2>
+              </div>
+              <Link to="/shop" className="hidden md:inline text-xs uppercase tracking-widest hover:text-amber-800 dark:hover:text-amber-400 transition font-medium">Explore all →</Link>
             </div>
-            <Link to="/shop" className="hidden md:inline text-xs uppercase tracking-widest hover:text-amber-800 dark:hover:text-amber-400 transition font-medium">Explore all →</Link>
+          </Reveal>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-3 lg:grid-cols-4">
+            {products.map((p, i) => (
+              <Reveal key={(p.slug || p.id) + "-home"} delay={i * 60}>
+                <ProductCard product={p} />
+              </Reveal>
+            ))}
           </div>
-        </Reveal>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-3 lg:grid-cols-4">
-          {products.map((p, i) => (
-            <Reveal key={(p.slug || p.id) + "-home"} delay={i * 60}>
-              <ProductCard product={p} />
-            </Reveal>
-          ))}
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Value Propositions */}
       <Reveal className="border-y border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/50">

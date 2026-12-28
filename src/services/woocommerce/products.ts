@@ -93,34 +93,14 @@ export const wooProductService = {
       if (params?.order) queryParams.set('order', params.order);
 
       const wooProds = await getWooProductsServerFn({ data: { query: queryParams.toString() } });
-      if (wooProds && Array.isArray(wooProds) && wooProds.length > 0) {
+      if (wooProds && Array.isArray(wooProds)) {
         return wooProds.map(p => normalizeWooProduct(p));
       }
     } catch (err) {
-      console.warn('Could not fetch products from WooCommerce server proxy. Falling back to seed catalog:', err);
+      console.warn('Could not fetch products from WooCommerce server proxy:', err);
     }
 
-    // Local / seed fallback handling
-    let filtered = [...localCatalog];
-    if (params?.category) {
-      const catLower = params.category.toLowerCase();
-      filtered = filtered.filter(p => 
-        (p.category && p.category.toLowerCase() === catLower) ||
-        p.categories?.some(c => c.slug === catLower || c.name.toLowerCase() === catLower)
-      );
-    }
-    if (params?.featured) {
-      filtered = filtered.filter(p => p.featured || p.bestSeller);
-    }
-    if (params?.on_sale) {
-      filtered = filtered.filter(p => p.on_sale || Boolean(p.sale_price && p.sale_price < p.regular_price));
-    }
-    if (params?.search) {
-      const q = params.search.toLowerCase();
-      filtered = filtered.filter(p => p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q));
-    }
-
-    return filtered.map(p => normalizeWooProduct(p));
+    return [];
   },
 
   async getOnSaleProducts(limit = 10): Promise<WooProduct[]> {

@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
-import { ProductCard } from "@/components/ecommerce/ProductCard";
+import { bestSellerShowcaseImages } from "@/constants/seedCatalog";
 
 /**
- * @param {{ products?: any[] }} props
+ * Image-only Best Sellers / Customer Favourites horizontal carousel.
+ * Displays only curated client photography (no prices or product text).
+ * @param {{ images?: Array<{ src: string, alt: string }> }} props
  */
-export function BestSellersCarousel({ products = [] }) {
+export function BestSellersCarousel({ images = bestSellerShowcaseImages }) {
   const trackRef = useRef(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
 
-  const items = products.slice(0, 8);
+  const items = images;
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
@@ -57,7 +59,6 @@ export function BestSellersCarousel({ products = [] }) {
     return () => clearInterval(timer);
   }, [isPaused, prefersReducedMotion, items.length]);
 
-  // Sync active dot on manual swipe / scroll
   const handleScroll = useCallback(() => {
     const el = trackRef.current;
     if (!el || !el.children.length) return;
@@ -125,7 +126,7 @@ export function BestSellersCarousel({ products = [] }) {
         </div>
       </div>
 
-      {/* Horizontal Carousel Track */}
+      {/* Horizontal Image-Only Carousel Track */}
       <div
         ref={trackRef}
         onScroll={handleScroll}
@@ -133,24 +134,34 @@ export function BestSellersCarousel({ products = [] }) {
         onTouchEnd={() => setIsPaused(false)}
         className="flex gap-4 sm:gap-6 overflow-x-auto snap-x snap-mandatory scrollbar-none scroll-smooth pb-4 -mx-4 px-4 sm:mx-0 sm:px-0"
       >
-        {items.map((product, idx) => (
-          <div
-            key={`bs-${product.slug || product.id}-${idx}`}
-            className="basis-[78%] sm:basis-[calc(50%-12px)] md:basis-[calc(33.333%-16px)] lg:basis-[calc(25%-18px)] shrink-0 snap-start transition-transform duration-300"
+        {items.map((item, idx) => (
+          <Link
+            key={`bs-img-${idx}`}
+            to="/shop"
+            search={{ category: "Customer Favourites" }}
+            className="group basis-[78%] sm:basis-[calc(50%-12px)] md:basis-[calc(33.333%-16px)] lg:basis-[calc(25%-18px)] shrink-0 snap-start block overflow-hidden rounded-sm border border-neutral-200/80 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-900 shadow-sm hover:shadow-md transition-all duration-300"
           >
-            <ProductCard product={product} priority={idx < 2} />
-          </div>
+            <div className="aspect-[3/4] w-full overflow-hidden">
+              <img
+                src={item.src}
+                alt={item.alt}
+                draggable={false}
+                loading={idx < 2 ? "eager" : "lazy"}
+                className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-105 select-none"
+              />
+            </div>
+          </Link>
         ))}
       </div>
 
       {/* Pagination Dots */}
       <div className="mt-4 flex items-center justify-center gap-2" role="tablist" aria-label="Best sellers slides">
-        {items.map((product, idx) => (
+        {items.map((item, idx) => (
           <button
             key={`bs-dot-${idx}`}
             type="button"
             onClick={() => scrollToSlide(idx)}
-            aria-label={`Go to ${product.name || `slide ${idx + 1}`}`}
+            aria-label={`Go to ${item.alt || `slide ${idx + 1}`}`}
             aria-selected={idx === activeIndex}
             className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
               idx === activeIndex

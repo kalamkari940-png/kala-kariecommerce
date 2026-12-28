@@ -5,8 +5,31 @@ import { renderHook, act, waitFor } from "@testing-library/react";
 import { StoreProvider } from "../StoreProvider";
 import { useStore } from "@/hooks/useStore";
 
+const MOCK_WOO_PRODUCTS = [
+  {
+    id: 101,
+    name: "Aaradhya Zardozi Silk Anarkali",
+    slug: "aaradhya-zardozi-silk-anarkali",
+    price: "8450",
+    regular_price: "9950",
+    images: [{ id: 1, src: "/p1.jpg" }],
+    categories: [{ id: 1, name: "Customer Favourites", slug: "customer-favourites" }],
+    stock_status: "instock"
+  },
+  {
+    id: 106,
+    name: "Vaishnavi Handloom Daily Wear Tunic",
+    slug: "vaishnavi-handloom-daily-wear-tunic",
+    price: "950",
+    regular_price: "1250",
+    images: [{ id: 2, src: "/p6.jpg" }],
+    categories: [{ id: 4, name: "Under 990", slug: "under-990" }],
+    stock_status: "instock"
+  }
+];
+
 const mocks = vi.hoisted(() => ({
-  getWooProductsServerFn: vi.fn().mockResolvedValue([]),
+  getWooProductsServerFn: vi.fn(),
   verifyAdminPasswordServerFn: vi.fn(),
   loginWooCustomerServerFn: vi.fn(),
   registerWooCustomerServerFn: vi.fn(),
@@ -44,7 +67,7 @@ describe("StoreProvider e-commerce state & operations", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
-    mocks.getWooProductsServerFn.mockResolvedValue([]);
+    mocks.getWooProductsServerFn.mockResolvedValue(MOCK_WOO_PRODUCTS);
   });
 
   it("hydrates seed products and manages cart add, variant separation, qty clamping, remove, and clear", async () => {

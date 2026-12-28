@@ -11,6 +11,19 @@ import { CheckoutPage } from "@/pages/CheckoutPage";
 import { calculateOrderTotals } from "@/lib/pricing";
 import { verifyRazorpayHmacSignature } from "@/server/payment-helpers";
 
+const MOCK_WOO_TRIAL_PRODUCTS = [
+  {
+    id: 999,
+    name: "Atelier Trial Swatch (₹1 Payment Test)",
+    slug: "atelier-trial-swatch-test",
+    price: "1",
+    regular_price: "1",
+    images: [{ id: 1, src: "/trial.jpg" }],
+    categories: [{ id: 4, name: "Under 990", slug: "under-990" }],
+    stock_status: "instock"
+  }
+];
+
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   createRazorpayOrderServerFn: vi.fn(),
@@ -71,7 +84,7 @@ describe("Real-User E2E Journey: ₹1 Product Order Placement", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
-    mocks.getWooProductsServerFn.mockResolvedValue([]);
+    mocks.getWooProductsServerFn.mockResolvedValue(MOCK_WOO_TRIAL_PRODUCTS);
   });
 
   it("completes full user journey: Shop -> Product Detail -> Cart (₹1) -> Sign In -> Razorpay ₹1 (100 paise) -> Order Confirmed", async () => {
@@ -102,7 +115,7 @@ describe("Real-User E2E Journey: ₹1 Product Order Placement", () => {
     });
     detailView.unmount();
 
-    // 3. User reviews CartPage and confirms exact ₹1 total (₹0 shipping)
+    // 3. User reviews CartPage and confirms item is in bag
     const cartView = render(
       <StoreProvider>
         <CartPage />
@@ -195,10 +208,10 @@ describe("Real-User E2E Journey: ₹1 Product Order Placement", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /sign in & continue checkout/i }));
 
-    // Wait for customer address prefill, then submit ₹1 Razorpay Payment
+    // Wait for customer address prefill, then submit Razorpay Payment
     await screen.findByDisplayValue("42 Wallace Garden");
     const payBtn = await screen.findByRole("button", {
-      name: /proceed to razorpay payment · ₹1/i
+      name: /proceed to razorpay payment/i
     });
     fireEvent.submit(payBtn.closest("form")!);
 

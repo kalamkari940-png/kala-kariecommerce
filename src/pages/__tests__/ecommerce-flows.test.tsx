@@ -10,6 +10,29 @@ import { ContactPage } from "@/pages/ContactPage";
 import { JournalPage } from "@/pages/JournalPage";
 import { BestSellersCarousel } from "@/components/home/BestSellersCarousel";
 
+const MOCK_WOO_PRODUCTS = [
+  {
+    id: 101,
+    name: "Aaradhya Zardozi Silk Anarkali",
+    slug: "aaradhya-zardozi-silk-anarkali",
+    price: "8450",
+    regular_price: "9950",
+    images: [{ id: 1, src: "/p1.jpg" }],
+    categories: [{ id: 1, name: "Customer Favourites", slug: "customer-favourites" }],
+    stock_status: "instock"
+  },
+  {
+    id: 102,
+    name: "Meera Deep Velvet Heritage Lehenga",
+    slug: "meera-deep-velvet-heritage-lehenga",
+    price: "14200",
+    regular_price: "16500",
+    images: [{ id: 2, src: "/p2.jpg" }],
+    categories: [{ id: 3, name: "Cinema Recreations", slug: "cinema-recreations" }],
+    stock_status: "instock"
+  }
+];
+
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   createRazorpayOrderServerFn: vi.fn(),
@@ -73,7 +96,7 @@ describe("E-commerce UI flows", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
-    mocks.getWooProductsServerFn.mockResolvedValue([]);
+    mocks.getWooProductsServerFn.mockResolvedValue(MOCK_WOO_PRODUCTS);
   });
 
   it("ShopPage filters products by search query and shows empty state for no matches", async () => {
@@ -242,16 +265,17 @@ describe("E-commerce UI flows", () => {
     expect(screen.queryByRole("button", { name: "Close story" })).toBeNull();
   });
 
-  it("BestSellersCarousel renders slider controls, pagination dots, and navigates slides", () => {
-    const sampleProducts = [
-      { id: 101, name: "Item One", slug: "item-one", price: 1200, image: "/a.jpg" },
-      { id: 102, name: "Item Two", slug: "item-two", price: 1800, image: "/b.jpg" }
+  it("BestSellersCarousel renders image-only slider controls, pagination dots, and navigates slides without prices", () => {
+    const sampleImages = [
+      { src: "/a.jpg", alt: "Look One" },
+      { src: "/b.jpg", alt: "Look Two" }
     ];
     Element.prototype.scrollTo = vi.fn();
-    renderWithStore(<BestSellersCarousel products={sampleProducts} />);
+    renderWithStore(<BestSellersCarousel images={sampleImages} />);
     expect(screen.getByText("Best Sellers")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Next best seller" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Previous best seller" })).toBeTruthy();
+    expect(screen.queryByText(/₹/)).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Next best seller" }));
     expect(Element.prototype.scrollTo).toHaveBeenCalled();

@@ -15,29 +15,26 @@ const STORAGE_KEY = "kalamkari_store_v2";
 export function StoreProvider({ children }) {
   const [cart, setCart] = useState(() => wooCartService.getLocalCart());
   const [wishlist, setWishlist] = useState([]);
-  const [products, setProducts] = useState(() => seedProducts.map(normalizeWooProduct));
+  const [products, setProducts] = useState([]);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [orders, setOrders] = useState(() => wooOrderService.getLocalOrders());
   const [adminUnlocked, setAdminUnlocked] = useState(false);
   const [adminPassword, setAdminPassword] = useState("");
   const [hydrated, setHydrated] = useState(false);
   const [user, setUser] = useState(() => wooAuthService.getStoredUser());
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [appliedCoupon, setAppliedCoupon] = useState(null); // { code: 'KALAM5', discountPct: 5 }
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
 
-  // 1. Initial product load from WooCommerce API (with instant seed fallback)
+  // 1. Load live products strictly from WooCommerce backend
   useEffect(() => {
     let isMounted = true;
     async function loadProducts() {
       try {
         setLoading(true);
         const fetched = await wooProductService.getProducts({ per_page: 100 });
-        if (isMounted && fetched && fetched.length > 0) {
-          // TEMPORARY: keep ₹1 test item visible even when live WooCommerce products load
-          const trialItem = seedProducts.find((p) => p.id === 999);
-          const hasTrial = fetched.some((p) => p.id === 999 || p.slug === trialItem?.slug);
-          setProducts(trialItem && !hasTrial ? [...fetched, normalizeWooProduct(trialItem)] : fetched);
+        if (isMounted && Array.isArray(fetched)) {
+          setProducts(fetched);
         }
       } catch (err) {
         console.warn("WooCommerce remote product fetch note:", err);
@@ -103,10 +100,13 @@ export function StoreProvider({ children }) {
     setUser(null);
   };
 
-  const resetContent = useCallback(() => {
-    setProducts(seedProducts.map(normalizeWooProduct));
+  const resetContent = useCallback(async () => {
     setSettings(DEFAULT_SETTINGS);
     setOrders(wooOrderService.getLocalOrders());
+    try {
+      const fetched = await wooProductService.getProducts({ per_page: 100 });
+      if (Array.isArray(fetched)) setProducts(fetched);
+    } catch {}
   }, []);
 
   const applyCouponCode = (code) => {

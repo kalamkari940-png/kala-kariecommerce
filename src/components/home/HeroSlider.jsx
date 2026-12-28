@@ -3,11 +3,11 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronLeft, ChevronRight, Sparkles, Quote, Heart, Award } from "lucide-react";
 import heroFallback from "@/assets/festive-portrait.jpg";
 import founderPhoto1 from "@/assets/IMG-20260818-WA0022.jpg";
+import { bestSellerShowcaseImages } from "@/constants/seedCatalog";
 import { useStore } from "@/hooks/useStore";
-import { formatINR } from "@/utils/cn";
 
 export function HeroSlider() {
-  const { settings, products } = useStore();
+  const { settings } = useStore();
   const [currentSlide, setCurrentSlide] = useState(0);
   const [productSlideIdx, setProductSlideIdx] = useState(0);
   const [isProductPaused, setIsProductPaused] = useState(false);
@@ -15,7 +15,7 @@ export function HeroSlider() {
   const [touchEnd, setTouchEnd] = useState(0);
 
   const totalSlides = 2;
-  const heroProducts = (products || []).filter((p) => p.image && p.price > 1).slice(0, 6);
+  const heroImages = bestSellerShowcaseImages;
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -25,12 +25,12 @@ export function HeroSlider() {
   }, []);
 
   useEffect(() => {
-    if (isProductPaused || heroProducts.length <= 1) return;
+    if (isProductPaused || heroImages.length <= 1) return;
     const timer = setInterval(() => {
-      setProductSlideIdx((prev) => (prev + 1) % heroProducts.length);
+      setProductSlideIdx((prev) => (prev + 1) % heroImages.length);
     }, 1500);
     return () => clearInterval(timer);
-  }, [isProductPaused, heroProducts.length]);
+  }, [isProductPaused, heroImages.length]);
 
   const nextSlide = () => setCurrentSlide((prev) => (prev + 1) % totalSlides);
   const prevSlide = () => setCurrentSlide((prev) => (prev - 1 + totalSlides) % totalSlides);
@@ -125,19 +125,18 @@ export function HeroSlider() {
               </div>
             </div>
 
-            {/* Slide 1 Image Showcase — Sliding Client Products */}
+            {/* Slide 1 Image Showcase — Sliding Client Showcase */}
             <div
               className="order-1 md:order-2 select-none"
               onMouseEnter={() => setIsProductPaused(true)}
               onMouseLeave={() => setIsProductPaused(false)}
             >
               <div className="relative aspect-[4/5] overflow-hidden rounded-xs shadow-2xl border border-neutral-200/60 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-900">
-                {heroProducts.length > 0 ? (
-                  heroProducts.map((item, idx) => (
+                {heroImages.length > 0 ? (
+                  heroImages.map((item, idx) => (
                     <Link
-                      key={item.slug || item.id}
-                      to="/product/$slug"
-                      params={{ slug: item.slug }}
+                      key={`hero-img-${idx}`}
+                      to="/shop"
                       aria-hidden={idx !== productSlideIdx}
                       tabIndex={idx === productSlideIdx ? 0 : -1}
                       className={`absolute inset-0 block transition-opacity duration-500 ease-in-out ${
@@ -145,8 +144,8 @@ export function HeroSlider() {
                       }`}
                     >
                       <img
-                        src={item.image}
-                        alt={item.name}
+                        src={item.src}
+                        alt={item.alt}
                         draggable={false}
                         loading={idx === 0 ? "eager" : "lazy"}
                         fetchPriority={idx === 0 ? "high" : "auto"}
@@ -166,14 +165,14 @@ export function HeroSlider() {
                 )}
 
                 {/* Product Slide Controls */}
-                {heroProducts.length > 1 && (
+                {heroImages.length > 1 && (
                   <div className="absolute top-4 right-4 z-20 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-black/35 backdrop-blur-md border border-white/20">
-                    {heroProducts.map((item, idx) => (
+                    {heroImages.map((item, idx) => (
                       <button
                         key={`hero-dot-${idx}`}
                         type="button"
                         onClick={() => setProductSlideIdx(idx)}
-                        aria-label={`Show ${item.name}`}
+                        aria-label={`Show ${item.alt}`}
                         className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
                           idx === productSlideIdx ? "w-5 bg-amber-300" : "w-1.5 bg-white/50 hover:bg-white/80"
                         }`}
@@ -186,18 +185,11 @@ export function HeroSlider() {
                 <div className="absolute bottom-4 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-6 z-20 bg-white/85 dark:bg-neutral-950/80 p-4 sm:p-5 backdrop-blur-xl border border-white/50 dark:border-white/15 rounded-xs shadow-xl pointer-events-none">
                   <p className="text-[10px] tracking-widest uppercase text-amber-800 dark:text-amber-400 font-semibold flex items-center gap-1.5">
                     <Sparkles className="w-3 h-3" />
-                    {heroProducts[productSlideIdx]?.category || "Handcrafted Ethnic Wear"} · Wear Your Pride
+                    Handcrafted Ethnic Wear
                   </p>
-                  <div className="mt-1 flex items-baseline justify-between gap-2">
-                    <p className="font-serif text-lg sm:text-2xl text-foreground truncate">
-                      {heroProducts[productSlideIdx]?.name || "Wear Your Pride"}
-                    </p>
-                    {heroProducts[productSlideIdx]?.price && (
-                      <span className="text-xs sm:text-sm font-semibold text-amber-900 dark:text-amber-300 shrink-0">
-                        {formatINR(heroProducts[productSlideIdx].price)}
-                      </span>
-                    )}
-                  </div>
+                  <p className="mt-1 font-serif text-xl sm:text-2xl text-foreground">
+                    Wear Your Pride
+                  </p>
                 </div>
               </div>
             </div>
