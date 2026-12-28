@@ -46,7 +46,9 @@ export function HomePage() {
       </Reveal>
 
       {/* Customer Favourites / Best Sellers Image-Only Slider */}
-      <BestSellersCarousel />
+      <Reveal>
+        <BestSellersCarousel />
+      </Reveal>
 
 
 
