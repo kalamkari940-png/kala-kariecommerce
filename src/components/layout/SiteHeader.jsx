@@ -94,7 +94,7 @@ export function SiteHeader() {
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-6">
           
           {/* Left Column: Mobile Hamburger Button & Desktop Navigation */}
-          <div className="flex items-center gap-4 flex-1 justify-start min-w-0">
+          <div className="flex items-center gap-4 shrink-0 lg:flex-1 justify-start">
             <button
               type="button"
               aria-label="Open Mobile Menu"
@@ -119,21 +119,21 @@ export function SiteHeader() {
           </div>
 
           {/* Center Column: Brand Logo & Tagline */}
-          <Link to="/" className="flex flex-col items-center justify-center text-center shrink-0 px-1 group">
+          <Link to="/" className="flex-1 lg:flex-none flex flex-col items-center justify-center text-center min-w-0 px-1 group">
             <span
               className={`font-serif italic tracking-tight transition-all duration-300 text-foreground font-semibold group-hover:text-amber-800 dark:group-hover:text-amber-400 ${
-                scrolled ? "text-2xl sm:text-3xl" : "text-2xl sm:text-4xl"
+                scrolled ? "text-xl sm:text-3xl" : "text-xl sm:text-4xl"
               }`}
             >
               {settings.brandName || "Kalamkari"}
             </span>
-            <span className="text-[7.5px] sm:text-[9.5px] tracking-[0.3em] uppercase text-amber-800 dark:text-amber-400 font-semibold whitespace-nowrap">
+            <span className="text-[7px] sm:text-[9.5px] tracking-[0.24em] sm:tracking-[0.3em] uppercase text-amber-800 dark:text-amber-400 font-semibold whitespace-nowrap">
               Wear Your Pride
             </span>
           </Link>
 
           {/* Right Column: Desktop Right Navigation & Action Icons */}
-          <div className="flex items-center gap-4 flex-1 justify-end min-w-0">
+          <div className="flex items-center gap-2 sm:gap-4 shrink-0 lg:flex-1 justify-end">
             <nav className="hidden lg:flex items-center gap-8 text-[11px] uppercase tracking-[0.24em] font-semibold text-foreground/90 whitespace-nowrap">
               {rightNavLinks.map((n) => (
                 <Link
@@ -147,41 +147,41 @@ export function SiteHeader() {
               ))}
             </nav>
 
-            <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
+            <div className="flex items-center gap-0 sm:gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setSearchOpen((prev) => !prev)}
                 aria-expanded={searchOpen}
-                className="p-2 text-foreground/85 hover:text-amber-800 dark:hover:text-amber-400 hover:scale-110 transition-all cursor-pointer min-w-[40px] min-h-[40px] flex items-center justify-center"
+                className="p-1.5 sm:p-2 text-foreground/85 hover:text-amber-800 dark:hover:text-amber-400 hover:scale-110 transition-all cursor-pointer min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center"
                 aria-label="Search Collection"
               >
-                <Search className="h-4.5 w-4.5 sm:h-4 sm:w-4" />
+                <Search className="h-4 w-4" />
               </button>
 
               <Link
                 to="/account"
-                className="p-2 text-foreground/85 hover:text-amber-800 dark:hover:text-amber-400 hover:scale-110 transition-all min-w-[40px] min-h-[40px] flex items-center justify-center"
+                className="p-1.5 sm:p-2 text-foreground/85 hover:text-amber-800 dark:hover:text-amber-400 hover:scale-110 transition-all min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center"
                 aria-label="Account Portal"
               >
-                <User className="h-4.5 w-4.5 sm:h-4 sm:w-4" />
+                <User className="h-4 w-4" />
               </Link>
 
               <Link
                 to="/wishlist"
-                className="relative p-2 text-foreground/85 hover:text-amber-800 dark:hover:text-amber-400 hover:scale-110 transition-all group min-w-[40px] min-h-[40px] flex items-center justify-center"
+                className="relative p-1.5 sm:p-2 text-foreground/85 hover:text-amber-800 dark:hover:text-amber-400 hover:scale-110 transition-all group min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center"
                 aria-label="Saved Wishlist"
               >
-                <Heart className="h-4.5 w-4.5 sm:h-4 sm:w-4 transition-transform group-hover:scale-110" />
+                <Heart className="h-4 w-4 transition-transform group-hover:scale-110" />
                 {wishlistCount > 0 && <Badge>{wishlistCount}</Badge>}
               </Link>
 
               <button
                 type="button"
                 onClick={openCartDrawer}
-                className="relative p-2 text-foreground/85 hover:text-amber-800 dark:hover:text-amber-400 hover:scale-110 transition-all cursor-pointer group min-w-[40px] min-h-[40px] flex items-center justify-center"
+                className="relative p-1.5 sm:p-2 text-foreground/85 hover:text-amber-800 dark:hover:text-amber-400 hover:scale-110 transition-all cursor-pointer group min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center"
                 aria-label="Open Shopping Bag Drawer"
               >
-                <ShoppingBag className="h-4.5 w-4.5 sm:h-4 sm:w-4 transition-transform group-hover:-rotate-6" />
+                <ShoppingBag className="h-4 w-4 transition-transform group-hover:-rotate-6" />
                 {cartCount > 0 && <Badge className="animate-badge-bounce">{cartCount}</Badge>}
               </button>
             </div>
