@@ -17,7 +17,7 @@ export function CheckoutPage() {
     appliedCoupon,
     applyCouponCode,
     removeCoupon,
-    checkout,
+    clearCart,
     cartCount,
     user,
     loginUser,
@@ -176,34 +176,28 @@ export function CheckoutPage() {
         line_items: lineItems,
         customer_id: user?.id || 0,
         customer_note: form.customerNote,
-        total: grandTotal
+        coupon_code: appliedCoupon?.code || "",
+        payment_method: "razorpay"
       };
 
-      // 1. Create Verified Razorpay Order on Backend
-      let serverOrderData;
-      try {
-        const orderRes = await createRazorpayOrderServerFn({
-          data: {
-            amount: grandTotal,
-            receipt: `rcpt_${Date.now()}`
-          }
-        });
-        serverOrderData = orderRes.data;
-      } catch (srvErr) {
-        console.warn("Backend order creation fallback:", srvErr);
-        const clientKey = import.meta.env.VITE_RAZORPAY_KEY_ID;
-        serverOrderData = {
-          orderId: `order_local_${Date.now()}`,
-          amount: Math.round(grandTotal * 100),
-          keyId: clientKey
-        };
+      // 1. Create Verified Razorpay Order on Backend (server computes authoritative amount)
+      const orderRes = await createRazorpayOrderServerFn({
+        data: {
+          items: lineItems,
+          couponCode: appliedCoupon?.code || "",
+          receipt: `rcpt_${Date.now()}`
+        }
+      });
+      const serverOrderData = orderRes?.orderId ? orderRes : (orderRes?.data || orderRes);
+      if (!serverOrderData?.orderId) {
+        throw new Error("Unable to initialize payment order. Please try again.");
       }
 
       // 2. Open Actual Razorpay Checkout UI
       const razorpayResponse = await openRazorpayCheckout({
         key: serverOrderData.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID,
         orderId: serverOrderData.orderId,
-        amount: serverOrderData.amount || Math.round(grandTotal * 100),
+        amount: serverOrderData.amount,
         name: "Kalamkari Boutique",
         description: `Couture Order for ${form.firstName} ${form.lastName}`,
         prefill: {
@@ -213,35 +207,28 @@ export function CheckoutPage() {
         }
       });
 
-      // 3. Verify Payment Signature via Backend Server
-      let verificationResult;
-      try {
-        verificationResult = await verifyRazorpayPaymentServerFn({
-          data: {
-            razorpay_order_id: razorpayResponse.razorpay_order_id,
-            razorpay_payment_id: razorpayResponse.razorpay_payment_id,
-            razorpay_signature: razorpayResponse.razorpay_signature,
-            checkoutPayload
-          }
-        });
-      } catch (verifyErr) {
-        console.warn("Server verification fallback:", verifyErr);
-        const localOrder = await checkout({
-          ...checkoutPayload,
-          transaction_id: razorpayResponse.razorpay_payment_id
-        });
-        verificationResult = { verified: true, order: localOrder };
-      }
+      // 3. Verify Payment Signature & Create WooCommerce Order on Backend Server
+      const verifyRes = await verifyRazorpayPaymentServerFn({
+        data: {
+          razorpay_order_id: razorpayResponse.razorpay_order_id,
+          razorpay_payment_id: razorpayResponse.razorpay_payment_id,
+          razorpay_signature: razorpayResponse.razorpay_signature,
+          checkoutPayload
+        }
+      });
+      const verificationResult = verifyRes?.verified ? verifyRes : (verifyRes?.data || verifyRes);
 
-      if (!verificationResult?.verified && !verificationResult?.order) {
+      if (!verificationResult?.verified || !verificationResult?.order) {
         throw new Error("Payment signature verification failed. The transaction could not be validated.");
       }
 
       // 4. Mark Order as Confirmed
-      const finalOrder = verificationResult.order || (await checkout({
-        ...checkoutPayload,
-        transaction_id: razorpayResponse.razorpay_payment_id
-      }));
+      const finalOrder = verificationResult.order;
+
+      // Clear the shopping bag
+      if (typeof clearCart === "function") {
+        clearCart();
+      }
 
       setCompletedOrder({
         ...finalOrder,

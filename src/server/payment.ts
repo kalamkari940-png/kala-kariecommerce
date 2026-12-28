@@ -1,13 +1,20 @@
 import { createServerFn } from "@tanstack/react-start";
-import crypto from "crypto";
+import { calculateOrderTotals } from "@/lib/pricing";
+
+interface OrderLineItemInput {
+  product_id: number;
+  quantity: number;
+  name?: string;
+  price?: number;
+  size?: string;
+}
 
 interface CreateRazorpayOrderInput {
-  amount: number; // in Rupees
+  items: OrderLineItemInput[];
+  couponCode?: string;
   currency?: string;
   receipt?: string;
   notes?: Record<string, string>;
-  customerEmail?: string;
-  customerPhone?: string;
 }
 
 interface VerifyRazorpayPaymentInput {
@@ -19,41 +26,78 @@ interface VerifyRazorpayPaymentInput {
     shipping: any;
     payment_method: string;
     payment_method_title?: string;
-    total_amount?: number;
-    discount_total?: number;
-    shipping_total?: number;
     coupon_code?: string;
     customer_note?: string;
     customer_id?: number;
-    line_items: Array<{
-      product_id: number;
-      quantity: number;
-      name?: string;
-      price?: number;
-      size?: string;
-    }>;
+    line_items: OrderLineItemInput[];
   };
+}
+
+async function resolveServerOrderTotals(items: OrderLineItemInput[], couponCode?: string) {
+  if (!Array.isArray(items) || items.length === 0) {
+    throw new Error("Cannot create an order with an empty cart.");
+  }
+
+  const { getWooCredentials } = await import("./env");
+  const { wooServerFetch } = await import("./woocommerce");
+  const { seedProducts } = await import("@/constants/seedCatalog");
+  const { url, ck, cs } = getWooCredentials();
+
+  let wooProductsById = new Map<number, number>();
+  if (url && ck && cs) {
+    try {
+      const ids = Array.from(new Set(items.map((i) => Number(i.product_id)).filter(Boolean)));
+      if (ids.length > 0) {
+        const fetched = await wooServerFetch<any[]>(`products?include=${ids.join(",")}&per_page=100`);
+        for (const p of fetched || []) {
+          const price = parseFloat(p.price || p.regular_price);
+          if (Number.isFinite(price) && price > 0) {
+            wooProductsById.set(Number(p.id), price);
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("Unable to resolve live WooCommerce prices, checking catalog fallback:", err);
+    }
+  }
+
+  const pricedItems = items.map((item) => {
+    const id = Number(item.product_id);
+    const qty = Math.max(1, Math.floor(Number(item.quantity) || 1));
+    const wooPrice = wooProductsById.get(id);
+    const seedMatch = seedProducts.find((p) => Number(p.id) === id);
+    const unitPrice = wooPrice ?? (seedMatch ? Number(seedMatch.price) : undefined);
+
+    if (!unitPrice || unitPrice <= 0) {
+      throw new Error(`Unable to verify price for product ID ${id}.`);
+    }
+    return {
+      unitPrice,
+      quantity: qty,
+      freeShipping: Boolean(seedMatch?.freeShipping)
+    };
+  });
+
+  return calculateOrderTotals(pricedItems, couponCode);
 }
 
 /**
  * Server Function: Create Razorpay Order on Razorpay API (POST /v1/orders)
+ * Computes authoritative totals on the server.
  */
 export const createRazorpayOrderServerFn = createServerFn({ method: "POST" })
   .validator((d: CreateRazorpayOrderInput) => d)
   .handler(async ({ data }) => {
-    const keyId = process.env.RAZORPAY_KEY_ID || process.env.VITE_RAZORPAY_KEY_ID || "";
-    const keySecret = process.env.RAZORPAY_KEY_SECRET || "";
+    const { getRazorpayCredentials } = await import("./env");
+    const { keyId, keySecret } = getRazorpayCredentials();
 
     if (!keyId || !keySecret) {
-      // In development or when keys are missing, return explicit error
-      throw new Error(
-        "Razorpay credentials (RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET) are not configured on the server. Please add them to your environment configuration."
-      );
+      throw new Error("Razorpay credentials are not configured on the server.");
     }
 
-    const amountInPaise = Math.round(data.amount * 100);
+    const totals = await resolveServerOrderTotals(data.items, data.couponCode);
+    const amountInPaise = Math.max(100, Math.round(totals.grandTotal * 100));
     const receipt = data.receipt || `rcpt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-
     const auth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
 
     const response = await fetch("https://api.razorpay.com/v1/orders", {
@@ -66,7 +110,10 @@ export const createRazorpayOrderServerFn = createServerFn({ method: "POST" })
         amount: amountInPaise,
         currency: data.currency || "INR",
         receipt,
-        notes: data.notes || { brand: "Kalamkari Atelier" }
+        notes: {
+          brand: "Kalamkari Atelier",
+          ...(data.notes || {})
+        }
       })
     });
 
@@ -85,7 +132,8 @@ export const createRazorpayOrderServerFn = createServerFn({ method: "POST" })
       orderId: order.id,
       amount: order.amount,
       currency: order.currency,
-      keyId
+      keyId,
+      totals
     };
   });
 
@@ -98,101 +146,81 @@ export const verifyRazorpayPaymentServerFn = createServerFn({ method: "POST" })
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature, checkoutPayload } = data;
 
     if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-      throw new Error("Missing required payment verification parameters.");
+      throw new Error("Missing required Razorpay verification fields (order_id, payment_id, or signature).");
     }
 
-    const keySecret = process.env.RAZORPAY_KEY_SECRET || "";
+    const { getRazorpayCredentials, getWooCredentials } = await import("./env");
+    const { verifyRazorpayHmacSignature } = await import("./payment-helpers");
+    const { wooServerFetch } = await import("./woocommerce");
+
+    const { keySecret } = getRazorpayCredentials();
     if (!keySecret) {
-      throw new Error("Razorpay Secret Key not configured on the server. Unable to verify cryptographic signature.");
+      throw new Error("Razorpay Secret Key is not configured on the server.");
     }
 
-    // 1. Generate expected HMAC SHA-256 signature
-    const text = `${razorpay_order_id}|${razorpay_payment_id}`;
-    const expectedSignature = crypto
-      .createHmac("sha256", keySecret)
-      .update(text)
-      .digest("hex");
-
-    // 2. Timing-safe comparison to prevent timing attacks
-    const isSignatureValid =
-      expectedSignature.length === razorpay_signature.length &&
-      crypto.timingSafeEqual(Buffer.from(expectedSignature), Buffer.from(razorpay_signature));
+    const isSignatureValid = verifyRazorpayHmacSignature(
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature,
+      keySecret
+    );
 
     if (!isSignatureValid) {
-      throw new Error("Payment verification failed: Invalid Razorpay cryptographic signature. The transaction cannot be trusted.");
+      throw new Error("Payment verification failed: Invalid Razorpay cryptographic signature.");
     }
 
-    // 3. Create confirmed WooCommerce Order with processing/paid status
-    const wooUrl = process.env.VITE_WOOCOMMERCE_URL || "";
-    const wooCk = process.env.VITE_WOOCOMMERCE_CONSUMER_KEY || "";
-    const wooCs = process.env.VITE_WOOCOMMERCE_CONSUMER_SECRET || "";
-
-    if (wooUrl && wooCk && wooCs) {
-      try {
-        const auth = Buffer.from(`${wooCk}:${wooCs}`).toString("base64");
-        const cleanUrl = wooUrl.replace(/\/$/, "");
-
-        const wooResponse = await fetch(`${cleanUrl}/wp-json/wc/v3/orders`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Basic ${auth}`
-          },
-          body: JSON.stringify({
-            status: "processing",
-            set_paid: true,
-            transaction_id: razorpay_payment_id,
-            payment_method: "razorpay",
-            payment_method_title: "Razorpay (UPI / Card / NetBanking)",
-            customer_id: checkoutPayload.customer_id || 0,
-            billing: checkoutPayload.billing,
-            shipping: checkoutPayload.shipping,
-            customer_note: checkoutPayload.customer_note || "",
-            line_items: checkoutPayload.line_items.map((item) => ({
-              product_id: item.product_id,
-              quantity: item.quantity
-            }))
-          })
-        });
-
-        if (wooResponse.ok) {
-          const createdWooOrder = await wooResponse.json();
-          return {
-            verified: true,
-            orderId: createdWooOrder.id,
-            orderNumber: createdWooOrder.number || String(createdWooOrder.id),
-            order: createdWooOrder
-          };
-        }
-      } catch (wooErr) {
-        console.warn("WooCommerce API sync warning during order creation:", wooErr);
-      }
+    const { url: wooUrl, ck: wooCk, cs: wooCs } = getWooCredentials();
+    if (!wooUrl || !wooCk || !wooCs) {
+      throw new Error(
+        `Payment verified (${razorpay_payment_id}), but store order backend is not configured. Please contact support with your payment ID.`
+      );
     }
 
-    // Fallback verified order representation
-    const orderNumber = `KLM-${Math.floor(1000 + Math.random() * 9000)}`;
-    const verifiedOrder = {
-      id: Date.now(),
-      number: orderNumber,
-      status: "processing",
-      set_paid: true,
-      date_created: new Date().toLocaleDateString("en-CA"),
-      total: String(checkoutPayload.total_amount || 0),
-      transaction_id: razorpay_payment_id,
-      payment_method: "razorpay",
-      payment_method_title: "Razorpay Verified Online Payment",
-      customer_id: checkoutPayload.customer_id,
-      billing: checkoutPayload.billing,
-      shipping: checkoutPayload.shipping,
-      line_items: checkoutPayload.line_items
-    };
+    const totals = await resolveServerOrderTotals(
+      checkoutPayload.line_items,
+      checkoutPayload.coupon_code
+    );
 
-    return {
-      verified: true,
-      orderId: verifiedOrder.id,
-      orderNumber: verifiedOrder.number,
-      order: verifiedOrder
-    };
+    try {
+      const createdWooOrder = await wooServerFetch<any>("orders", {
+        method: "POST",
+        body: JSON.stringify({
+          status: "processing",
+          set_paid: true,
+          transaction_id: razorpay_payment_id,
+          payment_method: "razorpay",
+          payment_method_title: "Razorpay (UPI / Card / NetBanking)",
+          customer_id: checkoutPayload.customer_id || 0,
+          billing: checkoutPayload.billing,
+          shipping: checkoutPayload.shipping,
+          customer_note: checkoutPayload.customer_note || "",
+          shipping_lines:
+            totals.shippingCost > 0
+              ? [{ method_id: "flat_rate", method_title: "Standard Shipping", total: String(totals.shippingCost) }]
+              : [],
+          line_items: checkoutPayload.line_items.map((item) => ({
+            product_id: item.product_id,
+            quantity: item.quantity
+          }))
+        })
+      });
+
+      return {
+        verified: true,
+        orderId: createdWooOrder.id,
+        orderNumber: createdWooOrder.number || String(createdWooOrder.id),
+        order: createdWooOrder
+      };
+    } catch (wooErr: any) {
+      console.error("[CRITICAL] Payment verified but WooCommerce order creation failed:", {
+        razorpay_order_id,
+        razorpay_payment_id,
+        error: wooErr?.message
+      });
+      throw new Error(
+        `Payment received (${razorpay_payment_id}), but order sync failed: ${wooErr?.message || "Store API error"}. Please contact support with your payment ID.`
+      );
+    }
   });
 
 /**
@@ -202,69 +230,29 @@ export const createDirectWooCommerceOrderServerFn = createServerFn({ method: "PO
   .validator((d: { checkoutPayload: any }) => d)
   .handler(async ({ data }) => {
     const { checkoutPayload } = data;
-    const wooUrl = process.env.VITE_WOOCOMMERCE_URL || "";
-    const wooCk = process.env.VITE_WOOCOMMERCE_CONSUMER_KEY || "";
-    const wooCs = process.env.VITE_WOOCOMMERCE_CONSUMER_SECRET || "";
+    const { wooServerFetch } = await import("./woocommerce");
 
-    if (wooUrl && wooCk && wooCs) {
-      try {
-        const auth = Buffer.from(`${wooCk}:${wooCs}`).toString("base64");
-        const cleanUrl = wooUrl.replace(/\/$/, "");
-
-        const wooResponse = await fetch(`${cleanUrl}/wp-json/wc/v3/orders`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Basic ${auth}`
-          },
-          body: JSON.stringify({
-            status: "processing",
-            payment_method: checkoutPayload.payment_method || "cod",
-            payment_method_title: checkoutPayload.payment_method_title || "Cash on Delivery",
-            customer_id: checkoutPayload.customer_id || 0,
-            billing: checkoutPayload.billing,
-            shipping: checkoutPayload.shipping,
-            customer_note: checkoutPayload.customer_note || "",
-            line_items: checkoutPayload.line_items.map((item: any) => ({
-              product_id: item.product_id,
-              quantity: item.quantity
-            }))
-          })
-        });
-
-        if (wooResponse.ok) {
-          const createdWooOrder = await wooResponse.json();
-          return {
-            success: true,
-            orderId: createdWooOrder.id,
-            orderNumber: createdWooOrder.number || String(createdWooOrder.id),
-            order: createdWooOrder
-          };
-        }
-      } catch (wooErr) {
-        console.warn("Direct WooCommerce order creation error:", wooErr);
-      }
-    }
-
-    const orderNumber = `KLM-${Math.floor(1000 + Math.random() * 9000)}`;
-    const fallbackOrder = {
-      id: Date.now(),
-      number: orderNumber,
-      status: "processing",
-      date_created: new Date().toLocaleDateString("en-CA"),
-      total: String(checkoutPayload.total_amount || 0),
-      payment_method: checkoutPayload.payment_method || "cod",
-      payment_method_title: checkoutPayload.payment_method_title || "Cash on Delivery",
-      customer_id: checkoutPayload.customer_id,
-      billing: checkoutPayload.billing,
-      shipping: checkoutPayload.shipping,
-      line_items: checkoutPayload.line_items
-    };
+    const createdWooOrder = await wooServerFetch<any>("orders", {
+      method: "POST",
+      body: JSON.stringify({
+        status: "processing",
+        payment_method: checkoutPayload.payment_method || "cod",
+        payment_method_title: checkoutPayload.payment_method_title || "Cash on Delivery",
+        customer_id: checkoutPayload.customer_id || 0,
+        billing: checkoutPayload.billing,
+        shipping: checkoutPayload.shipping,
+        customer_note: checkoutPayload.customer_note || "",
+        line_items: (checkoutPayload.line_items || []).map((item: any) => ({
+          product_id: item.product_id,
+          quantity: item.quantity
+        }))
+      })
+    });
 
     return {
       success: true,
-      orderId: fallbackOrder.id,
-      orderNumber: fallbackOrder.number,
-      order: fallbackOrder
+      orderId: createdWooOrder.id,
+      orderNumber: createdWooOrder.number || String(createdWooOrder.id),
+      order: createdWooOrder
     };
   });

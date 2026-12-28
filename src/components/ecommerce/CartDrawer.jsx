@@ -1,18 +1,35 @@
 import { useEffect } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { X, Plus, Minus, Trash2, ShoppingBag, ArrowRight, ShieldCheck, Sparkles, Truck } from "lucide-react";
+import { X, Plus, Minus, Trash2, ShoppingBag, ArrowRight, ShieldCheck, Truck } from "lucide-react";
 import { useStore } from "@/hooks/useStore";
 import { formatINR } from "@/utils/cn";
 
 export function CartDrawer({ isOpen, onClose }) {
-  const { detailedCart, subtotal, shippingCost, grandTotal, setQty, removeFromCart, cartCount } = useStore();
+  const {
+    detailedCart,
+    subtotal,
+    shippingCost,
+    setQty,
+    removeFromCart,
+    cartCount,
+    closeCartDrawer,
+    isCartDrawerOpen
+  } = useStore();
   const navigate = useNavigate();
+
+  const isActuallyOpen = isOpen !== undefined ? isOpen : Boolean(isCartDrawerOpen);
+
+  const handleClose = () => {
+    document.body.style.overflow = "";
+    if (typeof onClose === "function") onClose();
+    if (typeof closeCartDrawer === "function") closeCartDrawer();
+  };
 
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") handleClose();
     };
-    if (isOpen) {
+    if (isActuallyOpen) {
       document.body.style.overflow = "hidden";
       window.addEventListener("keydown", handleKeyDown);
     } else {
@@ -22,9 +39,9 @@ export function CartDrawer({ isOpen, onClose }) {
       document.body.style.overflow = "";
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOpen, onClose]);
+  }, [isActuallyOpen]);
 
-  if (!isOpen) return null;
+  if (!isActuallyOpen) return null;
 
   const freeShippingThreshold = 4999;
   const progressToFreeShipping = Math.min(100, Math.round((subtotal / freeShippingThreshold) * 100));
@@ -34,8 +51,8 @@ export function CartDrawer({ isOpen, onClose }) {
     <div className="fixed inset-0 z-[9999] overflow-hidden">
       {/* Dimmed backdrop */}
       <div
-        onClick={onClose}
-        className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity animate-in fade-in duration-300"
+        onClick={handleClose}
+        className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity animate-in fade-in duration-300 cursor-pointer"
         aria-hidden="true"
       />
 
@@ -55,9 +72,10 @@ export function CartDrawer({ isOpen, onClose }) {
             </div>
 
             <button
-              onClick={onClose}
+              type="button"
+              onClick={handleClose}
               aria-label="Close cart drawer"
-              className="p-2.5 rounded-full hover:bg-neutral-200/80 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition min-w-[44px] min-h-[44px] flex items-center justify-center"
+              className="p-2.5 rounded-full hover:bg-neutral-200/80 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -91,14 +109,15 @@ export function CartDrawer({ isOpen, onClose }) {
                 <ShoppingBag className="w-12 h-12 text-neutral-300 dark:text-neutral-700 mx-auto" />
                 <p className="font-serif text-lg text-foreground">Your bag is currently empty</p>
                 <p className="text-xs text-neutral-500 font-light max-w-xs mx-auto">
-                  Explore our curated bridal edits, raw silk Anarkalis, and recreation drapes.
+                  Explore our curated custom edits, cinema recreations, and festive drapes.
                 </p>
                 <button
+                  type="button"
                   onClick={() => {
-                    onClose();
+                    handleClose();
                     navigate({ to: "/shop" });
                   }}
-                  className="mt-4 inline-block bg-[#102B24] text-[#F7F3EC] dark:bg-amber-400 dark:text-black px-6 py-3 text-xs uppercase tracking-widest font-semibold hover:bg-[#16382f] transition shadow-sm min-h-[44px]"
+                  className="mt-4 inline-block bg-[#102B24] text-[#F7F3EC] dark:bg-amber-400 dark:text-black px-6 py-3 text-xs uppercase tracking-widest font-semibold hover:bg-[#16382f] transition shadow-sm min-h-[44px] cursor-pointer"
                 >
                   Explore Collection
                 </button>
@@ -117,15 +136,16 @@ export function CartDrawer({ isOpen, onClose }) {
                         <Link
                           to="/product/$slug"
                           params={{ slug: item.slug }}
-                          onClick={onClose}
+                          onClick={handleClose}
                           className="font-serif font-medium text-foreground hover:text-amber-800 dark:hover:text-amber-400 transition line-clamp-2 text-sm"
                         >
                           {item.product?.name}
                         </Link>
                         <button
+                          type="button"
                           onClick={() => removeFromCart(item.slug, item.size)}
                           aria-label="Remove item"
-                          className="text-neutral-400 hover:text-rose-600 transition p-1.5 shrink-0"
+                          className="text-neutral-400 hover:text-rose-600 transition p-1.5 shrink-0 cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -139,16 +159,18 @@ export function CartDrawer({ isOpen, onClose }) {
                       {/* Quantity Stepper */}
                       <div className="flex items-center border border-neutral-300 dark:border-neutral-700 rounded-xs bg-white dark:bg-neutral-900 shadow-xs">
                         <button
+                          type="button"
                           onClick={() => setQty(item.slug, item.size, Math.max(1, item.qty - 1))}
-                          className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition min-w-[32px] min-h-[32px] flex items-center justify-center"
+                          className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition min-w-[32px] min-h-[32px] flex items-center justify-center cursor-pointer"
                           aria-label="Decrease quantity"
                         >
                           <Minus className="w-3.5 h-3.5" />
                         </button>
                         <span className="px-3 font-semibold text-foreground text-xs">{item.qty}</span>
                         <button
+                          type="button"
                           onClick={() => setQty(item.slug, item.size, item.qty + 1)}
-                          className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition min-w-[32px] min-h-[32px] flex items-center justify-center"
+                          className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition min-w-[32px] min-h-[32px] flex items-center justify-center cursor-pointer"
                           aria-label="Increase quantity"
                         >
                           <Plus className="w-3.5 h-3.5" />
@@ -181,20 +203,22 @@ export function CartDrawer({ isOpen, onClose }) {
 
               <div className="grid grid-cols-2 gap-2.5 pt-2">
                 <button
+                  type="button"
                   onClick={() => {
-                    onClose();
+                    handleClose();
                     navigate({ to: "/cart" });
                   }}
-                  className="w-full border border-neutral-400 dark:border-neutral-700 py-3 text-xs uppercase tracking-widest font-semibold hover:border-black dark:hover:border-white transition text-foreground min-h-[44px] bg-white/40 dark:bg-neutral-800/40"
+                  className="w-full border border-neutral-400 dark:border-neutral-700 py-3 text-xs uppercase tracking-widest font-semibold hover:border-black dark:hover:border-white transition text-foreground min-h-[44px] bg-white/40 dark:bg-neutral-800/40 cursor-pointer"
                 >
                   View Full Bag
                 </button>
                 <button
+                  type="button"
                   onClick={() => {
-                    onClose();
+                    handleClose();
                     navigate({ to: "/checkout" });
                   }}
-                  className="w-full bg-[#102B24] text-[#F7F3EC] dark:bg-amber-400 dark:text-black py-3 text-xs uppercase tracking-widest font-semibold hover:bg-[#16382f] transition shadow-md flex items-center justify-center gap-1.5 min-h-[44px]"
+                  className="w-full bg-[#102B24] text-[#F7F3EC] dark:bg-amber-400 dark:text-black py-3 text-xs uppercase tracking-widest font-semibold hover:bg-[#16382f] transition shadow-md flex items-center justify-center gap-1.5 min-h-[44px] cursor-pointer"
                 >
                   <span>Checkout</span> <ArrowRight className="w-3.5 h-3.5" />
                 </button>

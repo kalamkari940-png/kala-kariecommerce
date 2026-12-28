@@ -1,4 +1,4 @@
-import { isWooConfigured, wooFetch } from './config';
+import { createDirectWooCommerceOrderServerFn } from '@/server/payment';
 import type { WooAddress, WooOrder } from '@/types/woocommerce';
 import { wooOrderService } from './orders';
 
@@ -26,71 +26,13 @@ export interface CheckoutPayload {
 
 export const wooCheckoutService = {
   async processCheckout(payload: CheckoutPayload): Promise<WooOrder> {
-    const computedTotal = payload.total_amount ?? payload.line_items.reduce(
-      (sum, item) => sum + (item.price || 0) * item.quantity,
-      payload.shipping_total || 0
-    );
-
-    if (isWooConfigured) {
-      try {
-        const order = await wooFetch<WooOrder>('orders', {
-          method: 'POST',
-          body: JSON.stringify({
-            billing: payload.billing,
-            shipping: payload.shipping,
-            payment_method: payload.payment_method,
-            payment_method_title: payload.payment_method_title || 'Online Payment (UPI/Cards)',
-            transaction_id: payload.transaction_id || '',
-            customer_note: payload.customer_note || '',
-            customer_id: payload.customer_id || 0,
-            line_items: payload.line_items.map((item) => ({
-              product_id: item.product_id,
-              quantity: item.quantity
-            }))
-          })
-        });
-        wooOrderService.addLocalOrder(order);
-        return order;
-      } catch (err) {
-        console.warn('WooCommerce REST checkout order creation failed, executing client fallback:', err);
-      }
-    }
-
-    // Local / Guest Realistically Computed Order Creation
-    const orderNum = `KLM-${Math.floor(1000 + Math.random() * 9000)}`;
-    const mockOrder: WooOrder = {
-      id: Date.now(),
-      number: orderNum,
-      status: 'processing',
-      date_created: new Date().toLocaleDateString('en-CA'),
-      total: String(computedTotal),
-      shipping_total: String(payload.shipping_total || 0),
-      customer_id: payload.customer_id || 999,
-      billing: payload.billing,
-      shipping: payload.shipping,
-      payment_method: payload.payment_method,
-      payment_method_title: payload.payment_method_title || 'Razorpay / UPI',
-      customer_note: payload.customer_note,
-      line_items: payload.line_items.map((item, idx) => ({
-        id: idx + 1,
-        name: item.name || `Couture Item #${item.product_id}`,
-        product_id: item.product_id,
-        quantity: item.quantity,
-        subtotal: String((item.price || 5000) * item.quantity),
-        total: String((item.price || 5000) * item.quantity),
-        price: item.price || 5000
-      }))
-    };
-
-    // Store order in local memory and storage
-    wooOrderService.addLocalOrder({
-      ...mockOrder,
-      customer: `${payload.billing.first_name} ${payload.billing.last_name}`.trim(),
-      email: payload.billing.email || '',
-      items: payload.line_items.reduce((s, i) => s + i.quantity, 0),
-      placedAt: new Date().toLocaleDateString('en-CA')
+    const res = await createDirectWooCommerceOrderServerFn({
+      data: { checkoutPayload: payload }
     });
-
-    return mockOrder;
+    if (!res?.order) {
+      throw new Error('Failed to create order on server.');
+    }
+    wooOrderService.addLocalOrder(res.order);
+    return res.order as WooOrder;
   }
 };

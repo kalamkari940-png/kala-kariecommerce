@@ -34,6 +34,11 @@ function isH3SwallowedErrorBody(body) {
 export default {
   async fetch(request, env, ctx) {
     try {
+      const url = new URL(request.url);
+      if (url.pathname === "/api/razorpay/webhook") {
+        const { handleRazorpayWebhookRequest } = await import("./webhook");
+        return await handleRazorpayWebhookRequest(request);
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

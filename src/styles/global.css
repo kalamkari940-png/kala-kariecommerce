@@ -97,6 +97,10 @@
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
   }
+  img {
+    -webkit-user-drag: none;
+    user-select: none;
+  }
   h1, h2, h3, h4 {
     font-family: var(--font-serif);
     font-weight: 500;
@@ -256,6 +260,17 @@
 }
 .scrollbar-none::-webkit-scrollbar {
   display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 

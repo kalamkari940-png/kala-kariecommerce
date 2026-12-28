@@ -1,15 +1,20 @@
-import p1 from "@/assets/product-1.jpg";
-import p2 from "@/assets/product-2.jpg";
-import p3 from "@/assets/product-3.jpg";
-import p4 from "@/assets/product-4.jpg";
-import p5 from "@/assets/product-5.jpg";
-import p6 from "@/assets/product-6.jpg";
+import p1 from "@/assets/festive-edit.jpg";
+import p2 from "@/assets/ethnic-maroon.jpg";
+import p3 from "@/assets/haldi-yellow.jpg";
+import p4 from "@/assets/custom-edit-recreation.jpg";
+import p5 from "@/assets/saree-brown-studio.jpg";
+import p6 from "@/assets/daily-peach.jpg";
 import founderImage1 from "@/assets/IMG-20260818-WA0022.jpg";
 import founderImage2 from "@/assets/IMG-20260818-WA0023.jpg";
+import customEditImg from "@/assets/custom-edit-recreation.jpg";
+import dailyPeachImg from "@/assets/daily-peach.jpg";
+import ethnicMaroonImg from "@/assets/ethnic-maroon.jpg";
+import haldiYellowImg from "@/assets/haldi-yellow.jpg";
+import festiveEditImg from "@/assets/festive-edit.jpg";
 
 export const DEFAULT_SETTINGS = {
   brandName: "Kalamkari",
-  tagline: "Delivering Your Pride",
+  tagline: "Wear Your Pride",
   announcements: [
     "Complimentary shipping across India on orders above ₹4,999",
     "New Launch — Recreation outfits",
@@ -35,8 +40,6 @@ export const DEFAULT_SETTINGS = {
     instagram: "@kalamkari.couture"
   }
 };
-
-export const ADMIN_PASSWORD = "kalamkari2026";
 
 export const seedProducts: any[] = [
   {
@@ -211,6 +214,35 @@ export const seedProducts: any[] = [
     bestSeller: false,
     newArrival: true,
     badge: "UNDER ₹990"
+  },
+  {
+    id: 999,
+    name: "Atelier Trial Swatch (₹1 Payment Test)",
+    slug: "atelier-trial-swatch-test",
+    price: 1,
+    regular_price: 1,
+    sale_price: 1,
+    on_sale: false,
+    description: "Temporary ₹1 test item for verifying Razorpay payment checkout and order flow. Remove before final production launch.",
+    category: "Under 990",
+    categories: [
+      { id: 4, name: "Under 990", slug: "under-990" }
+    ],
+    image: p6,
+    images: [{ id: 1, src: p6 }],
+    gallery: [p6],
+    sizes: ["Free Size"],
+    fabric: "Cotton",
+    craft: "Trial Swatch",
+    motive: "Test",
+    stock_quantity: 99,
+    stock_status: "instock",
+    freeShipping: true,
+    rating_count: 1,
+    average_rating: "5.00",
+    bestSeller: false,
+    newArrival: true,
+    badge: "TEST ₹1"
   }
 ];
 
@@ -222,12 +254,12 @@ export const seedCategories = [
 ];
 
 export const seedOccasions = [
-  { name: "Festival", image: p1 },
-  { name: "Bridesmaid", image: p2 },
-  { name: "Haldi", image: p3 },
-  { name: "Sangeeth", image: p5 },
-  { name: "Premium Velvets", image: p2 },
-  { name: "Temple", image: p6 }
+  { name: "Dailywear", image: dailyPeachImg },
+  { name: "Ethnic Wear", image: ethnicMaroonImg },
+  { name: "One Piece Outfits", image: haldiYellowImg },
+  { name: "Sarees", image: p5 },
+  { name: "Recreations", image: customEditImg },
+  { name: "Customised Kurtis", image: festiveEditImg }
 ];
 
 export const seedOrders = [

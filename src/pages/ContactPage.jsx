@@ -2,15 +2,29 @@ import { useState } from "react";
 import { useStore } from "@/hooks/useStore";
 import { MapPin, Phone, Mail, Sparkles, CheckCircle2, Send, Clock } from "lucide-react";
 import { Reveal } from "@/components/common/Reveal";
+import { submitContactInquiryServerFn } from "@/server/woocommerce";
 
 export function ContactPage() {
   const { settings } = useStore();
   const [submitted, setSubmitted] = useState(false);
+  const [referenceId, setReferenceId] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
   const [form, setForm] = useState({ name: "", email: "", phone: "", subject: "", message: "" });
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setSubmitted(true);
+    setErrorMsg("");
+    setIsSubmitting(true);
+    try {
+      const res = await submitContactInquiryServerFn({ data: form });
+      setReferenceId(res?.referenceId || "");
+      setSubmitted(true);
+    } catch (err) {
+      setErrorMsg(err?.message || "Unable to send your inquiry right now. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -22,7 +36,7 @@ export function ContactPage() {
         </div>
         <h1 className="text-4xl sm:text-5xl font-serif text-foreground">Connect With Us</h1>
         <p className="mt-3 text-sm text-neutral-600 dark:text-neutral-400 font-light leading-relaxed">
-          Book a bespoke bridal consultation or reach out to our Chennai studio for styling inquiries.
+          Book a bespoke custom outfit consultation or reach out to our Chennai studio for styling inquiries.
         </p>
       </Reveal>
 
@@ -76,6 +90,11 @@ export function ContactPage() {
                 <CheckCircle2 className="w-6 h-6" />
               </div>
               <h3 className="text-2xl font-serif text-foreground">Message Received</h3>
+              {referenceId && (
+                <p className="text-[11px] font-mono uppercase tracking-wider text-amber-800 dark:text-amber-400">
+                  Reference: {referenceId}
+                </p>
+              )}
               <p className="text-xs text-neutral-600 dark:text-neutral-400 font-light max-w-sm mx-auto">
                 Thank you for getting in touch. Our styling concierge team will reach out to you within 24 hours.
               </p>
@@ -85,6 +104,12 @@ export function ContactPage() {
               <h2 className="text-xl font-serif text-foreground font-semibold border-b border-neutral-200/80 dark:border-neutral-800 pb-3">
                 Send an Inquiry
               </h2>
+
+              {errorMsg && (
+                <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 rounded-xs text-xs">
+                  {errorMsg}
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -116,7 +141,7 @@ export function ContactPage() {
                 <input
                   required
                   type="text"
-                  placeholder="Bridal Consultation / Custom Fit Inquiry"
+                  placeholder="Custom Outfit Consultation / Recreation Inquiry"
                   value={form.subject}
                   onChange={(e) => setForm({ ...form, subject: e.target.value })}
                   className="w-full glass-input px-3 py-2.5 rounded-xs outline-none text-foreground"
@@ -137,9 +162,10 @@ export function ContactPage() {
 
               <button
                 type="submit"
-                className="bg-[#1c2d27] text-[#f7f4ee] dark:bg-amber-400 dark:text-black px-8 py-3.5 text-xs uppercase tracking-widest font-semibold hover:bg-[#263e36] transition shadow-md flex items-center gap-2"
+                disabled={isSubmitting}
+                className="bg-[#1c2d27] text-[#f7f4ee] dark:bg-amber-400 dark:text-black px-8 py-3.5 text-xs uppercase tracking-widest font-semibold hover:bg-[#263e36] transition shadow-md flex items-center gap-2 disabled:opacity-60 cursor-pointer"
               >
-                <Send className="w-3.5 h-3.5" /> Send Message
+                <Send className="w-3.5 h-3.5" /> {isSubmitting ? "Sending..." : "Send Message"}
               </button>
             </form>
           )}

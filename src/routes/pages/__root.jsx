@@ -12,16 +12,43 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Kalamkari | Delivering Your Pride — Handcrafted Luxury Couture" },
-      { name: "description", content: "Bespoke South Indian couture, raw silk Anarkalis, heirloom lehengas, and recreation outfits handcrafted with pride in Chennai." }
+      { title: "Kalamkari | Wear Your Pride — Handcrafted Luxury Couture" },
+      { name: "description", content: "Custom South Indian ethnic wear, cinema recreations, festive collections, and everyday elegance handcrafted with pride in Chennai." }
     ],
     links: [
       { rel: "stylesheet", href: appCss }
     ]
   }),
   shellComponent: RootDocument,
-  notFoundComponent: NotFoundPage
+  notFoundComponent: NotFoundPage,
+  errorComponent: RootErrorPage
 });
+
+function RootErrorPage({ error, reset }) {
+  return (
+    <div className="max-w-4xl mx-auto px-4 py-24 text-center">
+      <p className="text-xs uppercase tracking-[0.3em] text-rose-700 dark:text-rose-400 font-semibold">Application Error</p>
+      <h1 className="mt-4 font-serif text-4xl md:text-5xl text-foreground">Something Went Wrong</h1>
+      <p className="mt-4 text-neutral-600 dark:text-neutral-400 font-light max-w-md mx-auto leading-relaxed">
+        {error?.message || "An unexpected error occurred while rendering this page."}
+      </p>
+      <div className="mt-8 flex items-center justify-center gap-3">
+        {typeof reset === "function" && (
+          <button
+            type="button"
+            onClick={() => reset()}
+            className="bg-[#1c2d27] text-[#f7f4ee] px-6 py-3 text-xs uppercase tracking-widest font-medium hover:bg-[#263e36] transition shadow-sm cursor-pointer"
+          >
+            Try Again
+          </button>
+        )}
+        <Link to="/" className="border border-neutral-300 dark:border-neutral-700 px-6 py-3 text-xs uppercase tracking-widest font-medium hover:border-amber-800 transition">
+          Return Home
+        </Link>
+      </div>
+    </div>
+  );
+}
 
 function NotFoundPage() {
   return (

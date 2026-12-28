@@ -23,7 +23,19 @@ export function ShopPage({ searchParams = {} }) {
     }
   }, [searchParams?.search]);
 
-  const categories = ["All", "Best Sellers", "Daily Wears", "Recreation Outfits", "Under 990"];
+  const categories = [
+    "All",
+    "Customer Favourites",
+    "Everyday Elegance",
+    "Cinema Recreations",
+    "Dailywear",
+    "Ethnic Wear",
+    "One Piece Outfits",
+    "Sarees",
+    "Recreations",
+    "Customised Kurtis",
+    "Under 990"
+  ];
   const fabrics = ["All", "Silk", "Velvet", "Georgette", "Organza", "Cotton"];
 
   const filteredProducts = useMemo(() => {
@@ -31,7 +43,7 @@ export function ShopPage({ searchParams = {} }) {
 
     if (selectedCategory !== "All") {
       const catLower = selectedCategory.toLowerCase();
-      if (catLower === "best sellers" || catLower === "bestsellers") {
+      if (catLower === "customer favourites" || catLower === "best sellers" || catLower === "bestsellers") {
         const bests = result.filter(
           (p) =>
             p.bestSeller ||
@@ -43,7 +55,7 @@ export function ShopPage({ searchParams = {} }) {
         result = bests.length > 0 ? bests : [...result].sort((a, b) => (b.rating_count || 0) - (a.rating_count || 0));
       } else if (catLower === "under 990" || catLower === "under-990" || catLower.includes("990")) {
         result = result.filter((p) => p.price <= 990 || p.category?.toLowerCase().includes("990"));
-      } else if (catLower === "daily wears" || catLower === "daily wear") {
+      } else if (catLower === "everyday elegance" || catLower === "dailywear" || catLower === "daily wears" || catLower === "daily wear") {
         const daily = result.filter(
           (p) =>
             p.category?.toLowerCase().includes("daily") ||
@@ -53,7 +65,7 @@ export function ShopPage({ searchParams = {} }) {
             p.categories?.some((c) => c.name.toLowerCase().includes("daily") || c.name.toLowerCase().includes("kurti"))
         );
         result = daily.length > 0 ? daily : result;
-      } else if (catLower === "recreation outfits" || catLower === "recreation") {
+      } else if (catLower === "cinema recreations" || catLower === "recreations" || catLower === "recreation outfits" || catLower === "recreation") {
         const recreation = result.filter(
           (p) =>
             p.category?.toLowerCase().includes("recreation") ||
@@ -62,6 +74,42 @@ export function ShopPage({ searchParams = {} }) {
             p.categories?.some((c) => c.name.toLowerCase().includes("recreation") || c.slug?.includes("recreation"))
         );
         result = recreation.length > 0 ? recreation : result;
+      } else if (catLower === "ethnic wear") {
+        const ethnic = result.filter(
+          (p) =>
+            p.category?.toLowerCase().includes("ethnic") ||
+            p.name?.toLowerCase().includes("anarkali") ||
+            p.name?.toLowerCase().includes("lehenga") ||
+            p.categories?.some((c) => c.name.toLowerCase().includes("ethnic"))
+        );
+        result = ethnic.length > 0 ? ethnic : result;
+      } else if (catLower === "one piece outfits" || catLower === "one piece") {
+        const onePiece = result.filter(
+          (p) =>
+            p.category?.toLowerCase().includes("one piece") ||
+            p.name?.toLowerCase().includes("anarkali") ||
+            p.name?.toLowerCase().includes("gown") ||
+            p.categories?.some((c) => c.name.toLowerCase().includes("one piece"))
+        );
+        result = onePiece.length > 0 ? onePiece : result;
+      } else if (catLower === "sarees") {
+        const sarees = result.filter(
+          (p) =>
+            p.category?.toLowerCase().includes("saree") ||
+            p.name?.toLowerCase().includes("saree") ||
+            p.description?.toLowerCase().includes("saree") ||
+            p.categories?.some((c) => c.name.toLowerCase().includes("saree"))
+        );
+        result = sarees.length > 0 ? sarees : result;
+      } else if (catLower === "customised kurtis" || catLower === "customized kurtis" || catLower === "kurtis") {
+        const kurtis = result.filter(
+          (p) =>
+            p.category?.toLowerCase().includes("kurti") ||
+            p.name?.toLowerCase().includes("kurti") ||
+            p.name?.toLowerCase().includes("tunic") ||
+            p.categories?.some((c) => c.name.toLowerCase().includes("kurti"))
+        );
+        result = kurtis.length > 0 ? kurtis : result;
       } else {
         result = result.filter(
           (p) =>

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { StoreContext } from "@/contexts/StoreContext";
-import { DEFAULT_SETTINGS, ADMIN_PASSWORD, seedProducts } from "@/constants/seedCatalog";
+import { DEFAULT_SETTINGS, seedProducts } from "@/constants/seedCatalog";
+import { verifyAdminPasswordServerFn } from "@/server/woocommerce";
 import { wooProductService, normalizeWooProduct } from "@/services/woocommerce/products";
 import { wooAuthService } from "@/services/woocommerce/auth";
 import { wooCartService } from "@/services/woocommerce/cart";
 import { wooOrderService } from "@/services/woocommerce/orders";
 import { wooCheckoutService } from "@/services/woocommerce/checkout";
 import { getStorageItem, setStorageItem } from "@/utils/storage";
+import { calculateOrderTotals, validateCoupon } from "@/lib/pricing";
 
 const STORAGE_KEY = "kalamkari_store_v2";
 
@@ -17,6 +19,7 @@ export function StoreProvider({ children }) {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [orders, setOrders] = useState(() => wooOrderService.getLocalOrders());
   const [adminUnlocked, setAdminUnlocked] = useState(false);
+  const [adminPassword, setAdminPassword] = useState("");
   const [hydrated, setHydrated] = useState(false);
   const [user, setUser] = useState(() => wooAuthService.getStoredUser());
   const [loading, setLoading] = useState(false);
@@ -31,7 +34,10 @@ export function StoreProvider({ children }) {
         setLoading(true);
         const fetched = await wooProductService.getProducts({ per_page: 100 });
         if (isMounted && fetched && fetched.length > 0) {
-          setProducts(fetched);
+          // TEMPORARY: keep ₹1 test item visible even when live WooCommerce products load
+          const trialItem = seedProducts.find((p) => p.id === 999);
+          const hasTrial = fetched.some((p) => p.id === 999 || p.slug === trialItem?.slug);
+          setProducts(trialItem && !hasTrial ? [...fetched, normalizeWooProduct(trialItem)] : fetched);
         }
       } catch (err) {
         console.warn("WooCommerce remote product fetch note:", err);
@@ -62,7 +68,6 @@ export function StoreProvider({ children }) {
             }
           });
         }
-        if (parsed.adminUnlocked) setAdminUnlocked(true);
       }
     } catch (err) {
       console.error("Storage hydration error:", err);
@@ -74,7 +79,7 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     if (!hydrated) return;
     wooCartService.saveLocalCart(cart);
-    const payload = { wishlist, settings, adminUnlocked, appliedCoupon };
+    const payload = { wishlist, settings, appliedCoupon };
     setStorageItem(STORAGE_KEY, JSON.stringify(payload));
   }, [cart, wishlist, settings, adminUnlocked, appliedCoupon, hydrated]);
 
@@ -107,15 +112,10 @@ export function StoreProvider({ children }) {
   const applyCouponCode = (code) => {
     const cleanCode = (code || '').trim().toUpperCase();
     if (!cleanCode) return { success: false, message: 'Please enter a coupon code.' };
-    if (cleanCode === 'KALAM5' || cleanCode === 'KALAMKARI5') {
-      const coupon = { code: cleanCode, discountPct: 5, description: '5% First Order Privilege' };
+    const coupon = validateCoupon(cleanCode);
+    if (coupon) {
       setAppliedCoupon(coupon);
-      return { success: true, message: 'Coupon KALAM5 applied (5% OFF)!' };
-    }
-    if (cleanCode === 'ROYAL10' || cleanCode === 'FESTIVE10') {
-      const coupon = { code: cleanCode, discountPct: 10, description: '10% Festive Privilege' };
-      setAppliedCoupon(coupon);
-      return { success: true, message: `${cleanCode} applied (10% OFF)!` };
+      return { success: true, message: `Coupon ${coupon.code} applied (${coupon.discountPct}% OFF)!` };
     }
     return { success: false, message: 'Invalid or expired promotional code.' };
   };
@@ -124,16 +124,23 @@ export function StoreProvider({ children }) {
     setAppliedCoupon(null);
   };
 
+  const openCartDrawer = useCallback(() => setIsCartDrawerOpen(true), []);
+  const closeCartDrawer = useCallback(() => setIsCartDrawerOpen(false), []);
+
   const value = useMemo(() => {
     const detailedCart = cart.map((c) => {
       const product = products.find((p) => p.slug === c.slug || String(p.id) === String(c.slug));
       return product ? { ...c, product } : null;
     }).filter(Boolean);
 
-    const subtotal = detailedCart.reduce((s, i) => s + (i.product.price || 0) * i.qty, 0);
-    const discountAmount = appliedCoupon ? Math.round((subtotal * appliedCoupon.discountPct) / 100) : 0;
-    const shippingCost = subtotal > 4999 || subtotal === 0 ? 0 : 450;
-    const grandTotal = Math.max(0, subtotal - discountAmount + shippingCost);
+    const { subtotal, discountAmount, shippingCost, grandTotal } = calculateOrderTotals(
+      detailedCart.map((i) => ({
+        unitPrice: i.product.price || 0,
+        quantity: i.qty,
+        freeShipping: Boolean(i.product.freeShipping)
+      })),
+      appliedCoupon?.code
+    );
 
     return {
       cart,
@@ -150,8 +157,8 @@ export function StoreProvider({ children }) {
       removeCoupon,
       isCartDrawerOpen,
       setIsCartDrawerOpen,
-      openCartDrawer: () => setIsCartDrawerOpen(true),
-      closeCartDrawer: () => setIsCartDrawerOpen(false),
+      openCartDrawer,
+      closeCartDrawer,
 
       addToCart: async (slug, size = "M", qty = 1, openDrawer = true) => {
         setCart((c) => {
@@ -199,17 +206,17 @@ export function StoreProvider({ children }) {
       getProduct: (slug) => products.find((p) => p.slug === slug || String(p.id) === String(slug)),
 
       addProduct: async (p) => {
-        const created = await wooProductService.createProduct(p);
+        const created = await wooProductService.createProduct(p, adminPassword);
         setProducts((list) => [created, ...list]);
       },
 
       updateProduct: async (slugOrId, patch) => {
-        const updated = await wooProductService.updateProduct(slugOrId, patch);
-        setProducts((list) => list.map((p) => (p.slug === slugOrId || String(p.id) === String(slugOrId)) ? { ...p, ...patch } : p));
+        const updated = await wooProductService.updateProduct(slugOrId, patch, adminPassword);
+        setProducts((list) => list.map((p) => (p.slug === slugOrId || String(p.id) === String(slugOrId)) ? { ...updated, ...patch } : p));
       },
 
       removeProduct: async (slugOrId) => {
-        await wooProductService.deleteProduct(slugOrId);
+        await wooProductService.deleteProduct(slugOrId, adminPassword);
         setProducts((list) => list.filter((p) => p.slug !== slugOrId && String(p.id) !== String(slugOrId)));
       },
 
@@ -230,22 +237,31 @@ export function StoreProvider({ children }) {
 
       orders,
       updateOrderStatus: async (id, status) => {
-        await wooOrderService.updateOrderStatus(id, status);
+        await wooOrderService.updateOrderStatus(id, status, adminPassword);
         setOrders((os) => os.map((o) => (o.id === id || o.number === id) ? { ...o, status } : o));
       },
 
       adminUnlocked,
-      unlockAdmin: (password) => {
-        if (password === ADMIN_PASSWORD) {
-          setAdminUnlocked(true);
-          return true;
+      unlockAdmin: async (password) => {
+        try {
+          const res = await verifyAdminPasswordServerFn({ data: { password } });
+          if (res?.valid) {
+            setAdminPassword(password);
+            setAdminUnlocked(true);
+            return true;
+          }
+          return false;
+        } catch {
+          return false;
         }
-        return false;
       },
-      lockAdmin: () => setAdminUnlocked(false),
+      lockAdmin: () => {
+        setAdminUnlocked(false);
+        setAdminPassword("");
+      },
       resetContent
     };
-  }, [cart, wishlist, products, loading, user, appliedCoupon, settings, orders, adminUnlocked, resetContent]);
+  }, [cart, wishlist, products, loading, user, appliedCoupon, settings, orders, adminUnlocked, adminPassword, resetContent, isCartDrawerOpen, openCartDrawer, closeCartDrawer]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

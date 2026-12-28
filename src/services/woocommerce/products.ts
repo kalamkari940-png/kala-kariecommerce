@@ -1,4 +1,10 @@
-import { isWooConfigured, wooFetch } from './config';
+import {
+  adminCreateWooProductServerFn,
+  adminDeleteWooProductServerFn,
+  adminUpdateWooProductServerFn,
+  getWooProductBySlugServerFn,
+  getWooProductsServerFn
+} from '@/server/woocommerce';
 import { seedProducts } from '@/constants/seedCatalog';
 import type { WooProduct } from '@/types/woocommerce';
 
@@ -76,25 +82,22 @@ export const wooProductService = {
     orderby?: string;
     order?: 'asc' | 'desc';
   }): Promise<WooProduct[]> {
-    if (isWooConfigured) {
-      try {
-        const queryParams = new URLSearchParams();
-        queryParams.set('per_page', String(params?.per_page || 100));
-        if (params?.category) queryParams.set('category', params.category);
-        if (params?.featured) queryParams.set('featured', 'true');
-        if (params?.on_sale) queryParams.set('on_sale', 'true');
-        if (params?.search) queryParams.set('search', params.search);
-        if (params?.orderby) queryParams.set('orderby', params.orderby);
-        if (params?.order) queryParams.set('order', params.order);
+    try {
+      const queryParams = new URLSearchParams();
+      queryParams.set('per_page', String(params?.per_page || 100));
+      if (params?.category) queryParams.set('category', params.category);
+      if (params?.featured) queryParams.set('featured', 'true');
+      if (params?.on_sale) queryParams.set('on_sale', 'true');
+      if (params?.search) queryParams.set('search', params.search);
+      if (params?.orderby) queryParams.set('orderby', params.orderby);
+      if (params?.order) queryParams.set('order', params.order);
 
-        const endpoint = `products?${queryParams.toString()}`;
-        const wooProds = await wooFetch<any[]>(endpoint);
-        if (wooProds && Array.isArray(wooProds) && wooProds.length > 0) {
-          return wooProds.map(p => normalizeWooProduct(p));
-        }
-      } catch (err) {
-        console.warn('Could not fetch products from WooCommerce REST API. Falling back to seed catalog:', err);
+      const wooProds = await getWooProductsServerFn({ data: { query: queryParams.toString() } });
+      if (wooProds && Array.isArray(wooProds) && wooProds.length > 0) {
+        return wooProds.map(p => normalizeWooProduct(p));
       }
+    } catch (err) {
+      console.warn('Could not fetch products from WooCommerce server proxy. Falling back to seed catalog:', err);
     }
 
     // Local / seed fallback handling
@@ -133,95 +136,39 @@ export const wooProductService = {
   },
 
   async getProductBySlug(slug: string): Promise<WooProduct | null> {
-    if (isWooConfigured) {
-      try {
-        const prods = await wooFetch<any[]>(`products?slug=${encodeURIComponent(slug)}`);
-        if (prods && prods.length > 0) {
-          return normalizeWooProduct(prods[0]);
-        }
-      } catch (err) {
-        console.warn(`WooCommerce fetch by slug '${slug}' failed:`, err);
+    try {
+      const prod = await getWooProductBySlugServerFn({ data: { slug } });
+      if (prod) {
+        return normalizeWooProduct(prod);
       }
+    } catch (err) {
+      console.warn(`WooCommerce fetch by slug '${slug}' failed:`, err);
     }
 
     const found = localCatalog.find(p => p.slug === slug);
     return found ? normalizeWooProduct(found) : null;
   },
 
-  async createProduct(productData: Partial<WooProduct>): Promise<WooProduct> {
-    if (isWooConfigured) {
-      try {
-        const payload = {
-          name: productData.name,
-          slug: productData.slug,
-          type: 'simple',
-          regular_price: String(productData.regular_price || productData.price || 0),
-          description: productData.description || '',
-          images: productData.image ? [{ src: productData.image }] : []
-        };
-        const newProd = await wooFetch<any>('products', {
-          method: 'POST',
-          body: JSON.stringify(payload)
-        });
-        return normalizeWooProduct(newProd);
-      } catch (err) {
-        console.warn('WooCommerce createProduct failed, updating local state:', err);
-      }
-    }
-
-    const created: WooProduct = normalizeWooProduct({
-      id: Date.now(),
-      name: productData.name || 'New Product',
-      slug: productData.slug || (productData.name || 'new-product').toLowerCase().replace(/\s+/g, '-'),
-      price: Number(productData.price) || 0,
-      regular_price: Number(productData.regular_price || productData.price) || 0,
-      description: productData.description || '',
-      category: productData.category || 'Anarkali',
-      categories: [{ id: 1, name: productData.category || 'Anarkali', slug: (productData.category || 'anarkali').toLowerCase() }],
-      images: [{ id: 1, src: productData.image || '' }],
-      image: productData.image,
-      gallery: productData.gallery || [productData.image || ''],
-      sizes: productData.sizes || ['S', 'M', 'L', 'XL'],
-      stock_quantity: 10,
-      bestSeller: false,
-      newArrival: true
+  async createProduct(productData: Partial<WooProduct>, adminPassword: string): Promise<WooProduct> {
+    const newProd = await adminCreateWooProductServerFn({
+      data: { adminPassword, product: productData }
     });
-    localCatalog = [created, ...localCatalog];
-    return created;
+    const normalized = normalizeWooProduct(newProd);
+    localCatalog = [normalized, ...localCatalog];
+    return normalized;
   },
 
-  async updateProduct(id: number | string, patch: Partial<WooProduct>): Promise<WooProduct> {
-    if (isWooConfigured) {
-      try {
-        const payload: Record<string, any> = {};
-        if (patch.name) payload.name = patch.name;
-        if (patch.price !== undefined) payload.regular_price = String(patch.price);
-        if (patch.description) payload.description = patch.description;
-
-        const updated = await wooFetch<any>(`products/${id}`, {
-          method: 'PUT',
-          body: JSON.stringify(payload)
-        });
-        return normalizeWooProduct(updated);
-      } catch (err) {
-        console.warn(`WooCommerce updateProduct for ID ${id} failed:`, err);
-      }
-    }
-
-    localCatalog = localCatalog.map(p => (String(p.id) === String(id) || p.slug === id) ? normalizeWooProduct({ ...p, ...patch }) : p);
-    return localCatalog.find(p => String(p.id) === String(id) || p.slug === id) as WooProduct;
+  async updateProduct(id: number | string, patch: Partial<WooProduct>, adminPassword: string): Promise<WooProduct> {
+    const updated = await adminUpdateWooProductServerFn({
+      data: { adminPassword, id, patch }
+    });
+    const normalized = normalizeWooProduct(updated);
+    localCatalog = localCatalog.map(p => (String(p.id) === String(id) || p.slug === id) ? normalized : p);
+    return normalized;
   },
 
-  async deleteProduct(id: number | string): Promise<boolean> {
-    if (isWooConfigured) {
-      try {
-        await wooFetch(`products/${id}?force=true`, { method: 'DELETE' });
-        return true;
-      } catch (err) {
-        console.warn(`WooCommerce deleteProduct for ID ${id} failed:`, err);
-      }
-    }
-
+  async deleteProduct(id: number | string, adminPassword: string): Promise<boolean> {
+    await adminDeleteWooProductServerFn({ data: { adminPassword, id } });
     localCatalog = localCatalog.filter(p => String(p.id) !== String(id) && p.slug !== id);
     return true;
   }

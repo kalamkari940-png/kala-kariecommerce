@@ -1,11 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Truck, ShieldCheck, Scissors, Sparkles } from "lucide-react";
-import bridal from "@/assets/collection-bridal.jpg";
-import festive from "@/assets/collection-festive.jpg";
+import customEditImg from "@/assets/custom-edit-recreation.jpg";
+import festiveEditImg from "@/assets/festive-edit.jpg";
 import { seedOccasions } from "@/constants/seedCatalog";
 import { ProductCard } from "@/components/ecommerce/ProductCard";
 import { Reveal } from "@/components/common/Reveal";
 import { Product3DCarousel } from "@/components/home/Product3DCarousel";
+import { BestSellersCarousel } from "@/components/home/BestSellersCarousel";
 import { HeroSlider } from "@/components/home/HeroSlider";
 import { useStore } from "@/hooks/useStore";
 
@@ -20,7 +21,7 @@ export function HomePage() {
       <HeroSlider />
 
       {/* Category Strip */}
-      <Reveal className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      <Reveal className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 md:py-16">
         <div className="mb-8 flex items-end justify-between">
           <div>
             <p className="text-xs uppercase tracking-widest text-amber-800 dark:text-amber-400 font-semibold">Shop by category</p>
@@ -30,29 +31,52 @@ export function HomePage() {
             View all →
           </Link>
         </div>
-        <div className="grid grid-cols-3 gap-4 md:grid-cols-6">
+        <div className="grid grid-cols-3 gap-4 sm:gap-6 md:grid-cols-6">
           {seedOccasions.map((o, i) => (
             <Reveal key={o.name} delay={i * 60}>
-              <Link to="/shop" className="group text-center block">
-                <div className="mx-auto aspect-square w-full overflow-hidden rounded-full border border-neutral-200 dark:border-neutral-800 group-hover:border-amber-800 transition">
-                  <img src={o.image} alt={o.name} loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" />
+              <Link to="/shop" search={{ category: o.name }} className="group text-center block">
+                <div className="mx-auto aspect-square w-full overflow-hidden rounded-full border border-neutral-200 dark:border-neutral-800 group-hover:border-amber-800 transition shadow-sm">
+                  <img src={o.image} alt={o.name} loading="lazy" className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-110" />
                 </div>
-                <p className="mt-3 text-[11px] uppercase tracking-[0.2em] text-neutral-700 dark:text-neutral-300 font-semibold group-hover:text-amber-800 dark:group-hover:text-amber-400 transition">{o.name}</p>
+                <p className="mt-3 text-[10px] sm:text-[11px] uppercase tracking-[0.16em] sm:tracking-[0.2em] text-neutral-700 dark:text-neutral-300 font-semibold group-hover:text-amber-800 dark:group-hover:text-amber-400 transition">{o.name}</p>
               </Link>
             </Reveal>
           ))}
         </div>
       </Reveal>
 
+      {/* Customer Favourites / Best Sellers Horizontal Image Slider */}
+      <BestSellersCarousel products={bestSellers.length ? bestSellers : products} />
+
 
 
       {/* 3D Product Carousel */}
       <Product3DCarousel products={products} />
 
-      {/* Editorial Split */}
+      {/* Editorial Split — Custom Edit & Festive Edit */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid gap-6 py-16 md:grid-cols-2">
-        <Reveal><EditorialCard image={bridal} eyebrow="The Bridal Diaries" title="An heirloom, in the making." to="/shop" /></Reveal>
-        <Reveal delay={120}><EditorialCard image={festive} eyebrow="Festive 26" title="The colour of celebration." to="/shop" /></Reveal>
+        <Reveal>
+          <EditorialCard
+            image={customEditImg}
+            eyebrow="Bespoke Craftsmanship"
+            title="THE CUSTOM EDIT"
+            description="Your dream outfit, recreated for you."
+            cta="START CUSTOMISING"
+            to="/shop"
+            search={{ category: "Cinema Recreations" }}
+          />
+        </Reveal>
+        <Reveal delay={120}>
+          <EditorialCard
+            image={festiveEditImg}
+            eyebrow="Festive Collection"
+            title="THE FESTIVE EDIT"
+            description="Colours that celebrate you."
+            cta="SHOP FESTIVE"
+            to="/shop"
+            search={{ category: "Ethnic Wear" }}
+          />
+        </Reveal>
       </section>
 
       {/* All Products Collection */}
@@ -99,17 +123,18 @@ export function HomePage() {
 
 
 
-function EditorialCard({ image, eyebrow, title, to }) {
+function EditorialCard({ image, eyebrow, title, description, cta, to, search }) {
   return (
-    <Link to={to} className="group relative block aspect-[4/5] overflow-hidden rounded-sm md:aspect-[5/6]">
-      <img src={image} alt={title} loading="lazy" className="h-full w-full object-cover transition-transform duration-[1200ms] group-hover:scale-105" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-      <div className="absolute bottom-0 left-0 right-0 p-8 text-white md:p-12">
-        <p className="text-[10px] uppercase tracking-[0.3em] text-amber-300 font-medium">{eyebrow}</p>
-        <h3 className="mt-3 font-serif text-3xl md:text-5xl">{title}</h3>
-        <p className="mt-4 inline-flex items-center gap-2 text-[11px] uppercase tracking-widest text-white/80">
-          Discover <ArrowRight className="h-3 w-3" />
-        </p>
+    <Link to={to} search={search} className="group relative block aspect-[4/5] overflow-hidden rounded-sm md:aspect-[5/6] shadow-xl border border-white/20 dark:border-white/10">
+      <img src={image} alt={title} loading="lazy" className="h-full w-full object-cover object-top transition-transform duration-[1200ms] group-hover:scale-105" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
+      <div className="absolute bottom-4 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-6 p-6 sm:p-8 text-white rounded-sm bg-black/30 backdrop-blur-md border border-white/20 shadow-lg transition-colors duration-300 group-hover:bg-black/40">
+        <p className="text-[10px] uppercase tracking-[0.3em] text-amber-300 font-semibold">{eyebrow}</p>
+        <h3 className="mt-2 font-serif text-2xl sm:text-3xl md:text-4xl tracking-wide">{title}</h3>
+        <p className="mt-2 text-sm text-white/90 font-light">{description}</p>
+        <span className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 text-[11px] uppercase tracking-[0.2em] font-semibold text-white bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/35 rounded-xs transition-all group-hover:translate-x-0.5">
+          {cta} <ArrowRight className="h-3.5 w-3.5" />
+        </span>
       </div>
     </Link>
   );

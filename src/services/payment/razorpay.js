@@ -27,7 +27,16 @@ export function loadRazorpayScript() {
 
 /**
  * Opens Razorpay Checkout Modal
- * Returns Promise<{ razorpay_order_id, razorpay_payment_id, razorpay_signature }>
+ * @param {Object} [params]
+ * @param {string} [params.key]
+ * @param {string} [params.orderId]
+ * @param {number} [params.amount]
+ * @param {string} [params.currency]
+ * @param {string} [params.name]
+ * @param {string} [params.description]
+ * @param {{ name?: string, email?: string, contact?: string }} [params.prefill]
+ * @param {string} [params.themeColor]
+ * @returns {Promise<{ razorpay_order_id: string, razorpay_payment_id: string, razorpay_signature: string }>}
  */
 export async function openRazorpayCheckout({
   key,
@@ -44,20 +53,27 @@ export async function openRazorpayCheckout({
     throw new Error("Razorpay payment gateway SDK could not be loaded. Please verify your internet connection.");
   }
 
-  if (!key) {
+  const effectiveKey = key || import.meta.env.VITE_RAZORPAY_KEY_ID || "";
+
+  if (!effectiveKey) {
     throw new Error("Razorpay Key ID is missing. Please ensure VITE_RAZORPAY_KEY_ID or server key is configured.");
   }
+
+  // Validate order_id format (must start with order_ and not be a mock order id)
+  const validOrderId = (orderId && typeof orderId === "string" && orderId.startsWith("order_") && !orderId.startsWith("order_local_"))
+    ? orderId
+    : undefined;
 
   return new Promise((resolve, reject) => {
     let paymentCompleted = false;
 
     const options = {
-      key,
+      key: effectiveKey,
       amount: String(amount), // amount in paise
       currency,
       name,
       description,
-      order_id: orderId || undefined,
+      order_id: validOrderId,
       prefill: {
         name: prefill.name || "",
         email: prefill.email || "",

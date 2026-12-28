@@ -32,13 +32,14 @@ export function AdminDashboardPage() {
     image: ""
   });
 
-  const handleUnlock = (e) => {
+  const handleUnlock = async (e) => {
     e.preventDefault();
-    const success = unlockAdmin(passwordInput);
+    const success = await unlockAdmin(passwordInput);
     if (!success) {
-      setErrorMsg("Invalid password. (Default: kalamkari2026)");
+      setErrorMsg("Invalid admin password.");
     } else {
       setErrorMsg("");
+      setPasswordInput("");
     }
   };
 
@@ -171,8 +172,12 @@ export function AdminDashboardPage() {
                   className="w-full glass-input px-3 py-2 rounded-xs outline-none text-foreground font-semibold"
                 >
                   <option value="Best Sellers">Best Sellers</option>
-                  <option value="Daily Wears">Daily Wears</option>
-                  <option value="Recreation Outfits">Recreation Outfits</option>
+                  <option value="Dailywear">Dailywear</option>
+                  <option value="Ethnic Wear">Ethnic Wear</option>
+                  <option value="One Piece Outfits">One Piece Outfits</option>
+                  <option value="Sarees">Sarees</option>
+                  <option value="Recreations">Recreations</option>
+                  <option value="Customised Kurtis">Customised Kurtis</option>
                   <option value="Under 990">Under 990</option>
                 </select>
               </div>

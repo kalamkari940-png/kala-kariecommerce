@@ -1,18 +1,21 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronLeft, ChevronRight, Sparkles, Quote, Heart, Award } from "lucide-react";
-import hero from "@/assets/hero-1.jpg";
+import heroFallback from "@/assets/festive-portrait.jpg";
 import founderPhoto1 from "@/assets/IMG-20260818-WA0022.jpg";
 import { useStore } from "@/hooks/useStore";
+import { formatINR } from "@/utils/cn";
 
 export function HeroSlider() {
-  const { settings } = useStore();
+  const { settings, products } = useStore();
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [productSlideIdx, setProductSlideIdx] = useState(0);
+  const [isProductPaused, setIsProductPaused] = useState(false);
   const [touchStart, setTouchStart] = useState(0);
   const [touchEnd, setTouchEnd] = useState(0);
-  const heroImgRef = useRef(null);
 
   const totalSlides = 2;
+  const heroProducts = (products || []).filter((p) => p.image && p.price > 1).slice(0, 6);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -22,15 +25,12 @@ export function HeroSlider() {
   }, []);
 
   useEffect(() => {
-    const onScroll = () => {
-      const el = heroImgRef.current;
-      if (!el) return;
-      const y = window.scrollY;
-      el.style.transform = `translate3d(0, ${Math.min(y * 0.1, 50)}px, 0) scale(${1 + Math.min(y / 6000, 0.03)})`;
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+    if (isProductPaused || heroProducts.length <= 1) return;
+    const timer = setInterval(() => {
+      setProductSlideIdx((prev) => (prev + 1) % heroProducts.length);
+    }, 1500);
+    return () => clearInterval(timer);
+  }, [isProductPaused, heroProducts.length]);
 
   const nextSlide = () => setCurrentSlide((prev) => (prev + 1) % totalSlides);
   const prevSlide = () => setCurrentSlide((prev) => (prev - 1 + totalSlides) % totalSlides);
@@ -53,19 +53,21 @@ export function HeroSlider() {
       onTouchEnd={handleTouchEnd}
       className="relative overflow-hidden bg-[#f7f4ee] dark:bg-[#111d19] transition-colors duration-500 border-b border-neutral-200/60 dark:border-neutral-800"
     >
-      {/* Slide Controls - Floating Arrows */}
+      {/* Slide Controls - Floating Glass Arrows */}
       <button
+        type="button"
         onClick={prevSlide}
         aria-label="Previous slide"
-        className="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 h-11 w-11 rounded-full bg-white/80 dark:bg-neutral-900/80 border border-neutral-300 dark:border-neutral-700 text-neutral-800 dark:text-white grid place-items-center shadow-lg hover:bg-neutral-950 hover:text-white dark:hover:bg-amber-400 dark:hover:text-black transition duration-300 group"
+        className="hidden sm:grid absolute left-3 lg:left-6 top-1/2 -translate-y-1/2 z-20 h-11 w-11 rounded-full bg-white/75 dark:bg-neutral-900/75 backdrop-blur-md border border-white/50 dark:border-white/15 text-neutral-800 dark:text-white place-items-center shadow-lg hover:bg-[#1c2d27] hover:text-white dark:hover:bg-amber-400 dark:hover:text-black transition duration-300 group cursor-pointer"
       >
         <ChevronLeft className="h-5 w-5 transition-transform group-hover:-translate-x-0.5" />
       </button>
 
       <button
+        type="button"
         onClick={nextSlide}
         aria-label="Next slide"
-        className="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 h-11 w-11 rounded-full bg-white/80 dark:bg-neutral-900/80 border border-neutral-300 dark:border-neutral-700 text-neutral-800 dark:text-white grid place-items-center shadow-lg hover:bg-neutral-950 hover:text-white dark:hover:bg-amber-400 dark:hover:text-black transition duration-300 group"
+        className="hidden sm:grid absolute right-3 lg:right-6 top-1/2 -translate-y-1/2 z-20 h-11 w-11 rounded-full bg-white/75 dark:bg-neutral-900/75 backdrop-blur-md border border-white/50 dark:border-white/15 text-neutral-800 dark:text-white place-items-center shadow-lg hover:bg-[#1c2d27] hover:text-white dark:hover:bg-amber-400 dark:hover:text-black transition duration-300 group cursor-pointer"
       >
         <ChevronRight className="h-5 w-5 transition-transform group-hover:translate-x-0.5" />
       </button>
@@ -98,7 +100,7 @@ export function HeroSlider() {
                 </Link>
                 <Link
                   to="/shop"
-                  className="border border-neutral-400 dark:border-neutral-700 px-8 py-4 text-xs uppercase tracking-widest hover:border-[#1c2d27] dark:hover:border-amber-400 transition font-semibold text-[#1c1917] dark:text-[#f7f4ee] rounded-xs"
+                  className="bg-white/70 dark:bg-white/10 backdrop-blur-md border border-neutral-300/80 dark:border-white/20 px-8 py-4 text-xs uppercase tracking-widest hover:border-[#1c2d27] dark:hover:border-amber-400 transition font-semibold text-[#1c1917] dark:text-[#f7f4ee] rounded-xs shadow-sm"
                 >
                   New arrivals
                 </Link>
@@ -123,21 +125,79 @@ export function HeroSlider() {
               </div>
             </div>
 
-            {/* Slide 1 Image Showcase */}
-            <div className="order-1 md:order-2">
-              <div className="relative aspect-[4/5] overflow-hidden rounded-xs shadow-2xl border border-neutral-200/60 dark:border-neutral-800">
-                <div ref={heroImgRef} className="h-full w-full transition-transform duration-100 ease-out">
+            {/* Slide 1 Image Showcase — Sliding Client Products */}
+            <div
+              className="order-1 md:order-2 select-none"
+              onMouseEnter={() => setIsProductPaused(true)}
+              onMouseLeave={() => setIsProductPaused(false)}
+            >
+              <div className="relative aspect-[4/5] overflow-hidden rounded-xs shadow-2xl border border-neutral-200/60 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-900">
+                {heroProducts.length > 0 ? (
+                  heroProducts.map((item, idx) => (
+                    <Link
+                      key={item.slug || item.id}
+                      to="/product/$slug"
+                      params={{ slug: item.slug }}
+                      aria-hidden={idx !== productSlideIdx}
+                      tabIndex={idx === productSlideIdx ? 0 : -1}
+                      className={`absolute inset-0 block transition-opacity duration-500 ease-in-out ${
+                        idx === productSlideIdx ? "opacity-100 z-10" : "opacity-0 z-0 pointer-events-none"
+                      }`}
+                    >
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        draggable={false}
+                        loading={idx === 0 ? "eager" : "lazy"}
+                        fetchPriority={idx === 0 ? "high" : "auto"}
+                        className="h-full w-full object-cover object-top select-none"
+                      />
+                    </Link>
+                  ))
+                ) : (
                   <img
-                    src={hero}
-                    alt="Kalamkari Couture"
-                    className="h-full w-full object-cover"
+                    src={heroFallback}
+                    alt="Kalamkari Handcrafted Ethnic Wear"
+                    draggable={false}
+                    loading="eager"
+                    fetchPriority="high"
+                    className="h-full w-full object-cover object-top select-none"
                   />
-                </div>
-                <div className="absolute bottom-6 left-6 right-6 bg-white/95 dark:bg-neutral-950/95 p-5 backdrop-blur-md border border-neutral-200/60 dark:border-neutral-800 rounded-xs shadow-xl">
+                )}
+
+                {/* Product Slide Controls */}
+                {heroProducts.length > 1 && (
+                  <div className="absolute top-4 right-4 z-20 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-black/35 backdrop-blur-md border border-white/20">
+                    {heroProducts.map((item, idx) => (
+                      <button
+                        key={`hero-dot-${idx}`}
+                        type="button"
+                        onClick={() => setProductSlideIdx(idx)}
+                        aria-label={`Show ${item.name}`}
+                        className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                          idx === productSlideIdx ? "w-5 bg-amber-300" : "w-1.5 bg-white/50 hover:bg-white/80"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                {/* Floating Glass Caption */}
+                <div className="absolute bottom-4 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-6 z-20 bg-white/85 dark:bg-neutral-950/80 p-4 sm:p-5 backdrop-blur-xl border border-white/50 dark:border-white/15 rounded-xs shadow-xl pointer-events-none">
                   <p className="text-[10px] tracking-widest uppercase text-amber-800 dark:text-amber-400 font-semibold flex items-center gap-1.5">
-                    <Sparkles className="w-3 h-3" /> Look 01 · Handcrafted Collection
+                    <Sparkles className="w-3 h-3" />
+                    {heroProducts[productSlideIdx]?.category || "Handcrafted Ethnic Wear"} · Wear Your Pride
                   </p>
-                  <p className="mt-1 font-serif text-xl sm:text-2xl text-foreground">Delivering Your Pride</p>
+                  <div className="mt-1 flex items-baseline justify-between gap-2">
+                    <p className="font-serif text-lg sm:text-2xl text-foreground truncate">
+                      {heroProducts[productSlideIdx]?.name || "Wear Your Pride"}
+                    </p>
+                    {heroProducts[productSlideIdx]?.price && (
+                      <span className="text-xs sm:text-sm font-semibold text-amber-900 dark:text-amber-300 shrink-0">
+                        {formatINR(heroProducts[productSlideIdx].price)}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

@@ -28,9 +28,9 @@ export function SiteFooter() {
         </div>
 
         <FooterCol title="Shop" links={[
-          { label: "Best Sellers", to: "/shop", search: { category: "Best Sellers" } },
-          { label: "Daily Wears", to: "/shop", search: { category: "Daily Wears" } },
-          { label: "Recreation Outfits", to: "/shop", search: { category: "Recreation Outfits" } },
+          { label: "Customer Favourites", to: "/shop", search: { category: "Customer Favourites" } },
+          { label: "Everyday Elegance", to: "/shop", search: { category: "Everyday Elegance" } },
+          { label: "Cinema Recreations", to: "/shop", search: { category: "Cinema Recreations" } },
           { label: "Under ₹990", to: "/shop", search: { category: "Under 990" } }
         ]} />
 

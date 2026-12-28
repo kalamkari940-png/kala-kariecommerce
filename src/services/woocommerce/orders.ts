@@ -1,4 +1,4 @@
-import { isWooConfigured, wooFetch } from './config';
+import { adminUpdateWooOrderStatusServerFn, getWooCustomerOrdersServerFn } from '@/server/woocommerce';
 import { seedOrders } from '@/constants/seedCatalog';
 import type { WooOrder } from '@/types/woocommerce';
 import { getStorageItem, setStorageItem } from '@/utils/storage';
@@ -29,32 +29,22 @@ export const wooOrderService = {
   },
 
   async getCustomerOrders(customerId?: number | string): Promise<any[]> {
-    if (isWooConfigured && customerId) {
+    if (customerId) {
       try {
-        const orders = await wooFetch<WooOrder[]>(`orders?customer=${customerId}`);
-        if (orders && Array.isArray(orders) && orders.length > 0) {
+        const orders = await getWooCustomerOrdersServerFn({ data: { customerId } });
+        if (orders && Array.isArray(orders)) {
           return orders;
         }
       } catch (err) {
-        console.warn('WooCommerce getCustomerOrders failed, using local orders:', err);
+        console.warn('WooCommerce getCustomerOrders failed:', err);
       }
     }
 
     return localOrders;
   },
 
-  async updateOrderStatus(id: string | number, status: string): Promise<boolean> {
-    if (isWooConfigured) {
-      try {
-        await wooFetch(`orders/${id}`, {
-          method: 'PUT',
-          body: JSON.stringify({ status: status.toLowerCase() })
-        });
-      } catch (err) {
-        console.warn(`WooCommerce updateOrderStatus for ID ${id} failed:`, err);
-      }
-    }
-
+  async updateOrderStatus(id: string | number, status: string, adminPassword: string): Promise<boolean> {
+    await adminUpdateWooOrderStatusServerFn({ data: { adminPassword, id, status } });
     localOrders = localOrders.map(o => (String(o.id) === String(id) || o.number === id) ? { ...o, status } : o);
     setStorageItem(ORDERS_STORAGE_KEY, JSON.stringify(localOrders));
     return true;

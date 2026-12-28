@@ -1,4 +1,4 @@
-import { isWooConfigured, wooFetch } from './config';
+import { loginWooCustomerServerFn, registerWooCustomerServerFn } from '@/server/woocommerce';
 import type { WooCustomer } from '@/types/woocommerce';
 import { getStorageItem, setStorageItem, removeStorageItem } from '@/utils/storage';
 
@@ -21,78 +21,18 @@ export const wooAuthService = {
   },
 
   async login(usernameOrEmail: string, password: string): Promise<{ token: string; user: WooCustomer }> {
-    if (isWooConfigured) {
-      try {
-        const res = await fetch(`${import.meta.env.VITE_WOOCOMMERCE_URL}/wp-json/jwt-auth/v1/token`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: usernameOrEmail, password })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const token = data.token;
-          setStorageItem(TOKEN_KEY, token);
-
-          const customerData = await wooFetch<WooCustomer>(`customers/${data.user_id || 'me'}`);
-          setStorageItem(USER_KEY, JSON.stringify(customerData));
-          return { token, user: customerData };
-        }
-      } catch (err) {
-        console.warn('WooCommerce JWT auth login error, resorting to local customer session:', err);
-      }
-    }
-
-    const mockUser: WooCustomer = {
-      id: 999,
-      email: usernameOrEmail.includes('@') ? usernameOrEmail : `${usernameOrEmail}@example.com`,
-      first_name: usernameOrEmail.split('@')[0],
-      last_name: 'Customer',
-      username: usernameOrEmail,
-      billing: {
-        first_name: usernameOrEmail.split('@')[0],
-        last_name: 'Customer',
-        address_1: '42, Wallace Garden',
-        city: 'Chennai',
-        state: 'Tamil Nadu',
-        postcode: '600006',
-        country: 'IN',
-        phone: '+91 98400 00000'
-      }
-    };
-    const mockToken = 'mock_jwt_token_' + Date.now();
-    setStorageItem(TOKEN_KEY, mockToken);
-    setStorageItem(USER_KEY, JSON.stringify(mockUser));
-    return { token: mockToken, user: mockUser };
+    const res = await loginWooCustomerServerFn({
+      data: { username: usernameOrEmail, password }
+    });
+    setStorageItem(TOKEN_KEY, res.token);
+    setStorageItem(USER_KEY, JSON.stringify(res.user));
+    return res;
   },
 
   async register(data: { email: string; password: string; first_name?: string; last_name?: string }): Promise<WooCustomer> {
-    if (isWooConfigured) {
-      try {
-        const newCustomer = await wooFetch<WooCustomer>('customers', {
-          method: 'POST',
-          body: JSON.stringify({
-            email: data.email,
-            password: data.password,
-            first_name: data.first_name || '',
-            last_name: data.last_name || '',
-            username: data.email
-          })
-        });
-        return newCustomer;
-      } catch (err) {
-        console.warn('WooCommerce REST registration failed, creating local session:', err);
-      }
-    }
-
-    const mockCustomer: WooCustomer = {
-      id: Math.floor(Math.random() * 1000) + 100,
-      email: data.email,
-      first_name: data.first_name || data.email.split('@')[0],
-      last_name: data.last_name || 'User',
-      username: data.email
-    };
-    setStorageItem(USER_KEY, JSON.stringify(mockCustomer));
-    return mockCustomer;
+    const newCustomer = await registerWooCustomerServerFn({ data });
+    setStorageItem(USER_KEY, JSON.stringify(newCustomer));
+    return newCustomer;
   },
 
   logout() {
